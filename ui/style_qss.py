@@ -9,7 +9,7 @@
 保留旧常量名，插件无需同步修改即可获取新主题色。
 """
 
-from pathlib import Path
+from ui.resources import BA_ASSETS_DIR
 
 # ---- 基础令牌 ----
 BG = "#D9EEFB"          # 窗口背景：浅蓝
@@ -42,7 +42,7 @@ DISABLED_BG = "#DCE3E9"  # 禁用底色
 DISABLED_TEXT = "#617386"  # 禁用文字
 ICON = "#466397"        # 蓝灰图标色
 
-_ASSETS = Path(__file__).resolve().parent / "assets" / "ba"
+_ASSETS = BA_ASSETS_DIR
 _CHECK_URI = (_ASSETS / "check.svg").as_uri()
 _CHECK_MINUS_URI = (_ASSETS / "check-minus.svg").as_uri()
 
