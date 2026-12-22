@@ -1,5 +1,5 @@
 from PyQt6.QtCore import Qt, QObject, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QKeyEvent
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QMainWindow, QSplitter, QStatusBar, QTabWidget, QVBoxLayout, QWidget
 
 import api
@@ -43,6 +43,9 @@ class MainWindow(QMainWindow):
         root.setSpacing(8)
 
         self.top_bar = BATopBar(parent=central)
+        # 原菜单栏入口统一收进 BA 顶栏右侧
+        self.top_bar.plugin_manager_clicked.connect(self._on_plugin_manager)
+        self.top_bar.audio_settings_clicked.connect(self._on_audio_settings)
         root.addWidget(self.top_bar)
 
         self.port_panel = PortPanel(app.engine)
@@ -82,18 +85,6 @@ class MainWindow(QMainWindow):
             self.tabs.addTab(self.plugin_tabs, "插件")
         # 主界面 / 插件页签切换轻扫过渡
         install_tab_sweep(self.tabs)
-
-        # 插件管理菜单
-        menu_plugin = self.menuBar().addMenu("插件")
-        act_manager = QAction("管理插件…", self)
-        act_manager.triggered.connect(self._on_plugin_manager)
-        menu_plugin.addAction(act_manager)
-
-        # 设置菜单
-        menu_settings = self.menuBar().addMenu("设置")
-        act_audio = QAction("音频设置…", self)
-        act_audio.triggered.connect(self._on_audio_settings)
-        menu_settings.addAction(act_audio)
 
         root.addWidget(self.port_panel)
         root.addWidget(self.tabs, 1)

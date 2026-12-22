@@ -615,7 +615,13 @@ class BAPanel(QFrame):
 
 
 class BATopBar(QWidget):
-    """唯一顶层品牌区：白底 + 左侧半透明三角拼片 + 生成的 MidiForge 主标题标志。"""
+    """唯一顶层品牌区：白底 + 左侧半透明三角拼片 + 生成的 MidiForge 主标题标志。
+
+    右侧承载原菜单栏的「管理插件」「音频设置」入口，底缘带 BA 短黄线。
+    """
+
+    plugin_manager_clicked = pyqtSignal()
+    audio_settings_clicked = pyqtSignal()
 
     def __init__(self, logo_path: Path | str | None = None, parent: QWidget | None = None):
         super().__init__(parent)
@@ -662,6 +668,21 @@ class BATopBar(QWidget):
         layout.addWidget(self.subtitle, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addStretch(1)
 
+        # 右侧功能入口：替代原生菜单栏，保持 BA 顶栏单一层次
+        self.btn_plugins = make_button("管理插件…", "white", self)
+        self.btn_plugins.setObjectName("baTopAction")
+        self.btn_plugins.setAccessibleName("管理插件")
+        self.btn_plugins.setToolTip("打开插件管理")
+        self.btn_plugins.clicked.connect(self.plugin_manager_clicked.emit)
+        layout.addWidget(self.btn_plugins, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.btn_audio = make_button("音频设置…", "white", self)
+        self.btn_audio.setObjectName("baTopAction")
+        self.btn_audio.setAccessibleName("音频设置")
+        self.btn_audio.setToolTip("打开音频设置")
+        self.btn_audio.clicked.connect(self.audio_settings_clicked.emit)
+        layout.addWidget(self.btn_audio, 0, Qt.AlignmentFlag.AlignVCenter)
+
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -686,6 +707,10 @@ class BATopBar(QWidget):
         # 底部细线
         p.setPen(QPen(QColor(QSS.BORDER), 1.0))
         p.drawLine(QPointF(0, h - 1), QPointF(w, h - 1))
+        # BA 标志性短黄线：位于品牌标志下方、压在底缘细线上
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(QSS.YELLOW_LINE))
+        p.drawRect(QRectF(22.0, h - 5.0, min(104.0, w * 0.12), 3.0))
 
 
 class BADialogHeader(QWidget):
