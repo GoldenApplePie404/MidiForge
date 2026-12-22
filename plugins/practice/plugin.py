@@ -31,6 +31,8 @@ from PyQt6.QtWidgets import (
 import mido
 
 from core.plugin import Plugin
+from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, set_button_variant
 
 
 # ============================================================
@@ -79,23 +81,23 @@ class PianoLaneWidget(QWidget):
     """
 
     NOTE_COLORS = {
-        "": "#60a5fa",          # 未判定默认: 蓝
-        "perfect": "#22c55e",
-        "good": "#3b82f6",
-        "ok": "#f59e0b",
-        "miss": "#ef4444",
+        "": "#2D4C72",          # 未判定默认: 藏青
+        "perfect": "#1F7FA8",
+        "good": "#29A9D6",
+        "ok": "#D9A21B",
+        "miss": "#9B3A3A",
     }
 
-    # 轨道显色（未判定时按 track 分色）
+    # 轨道显色（未判定时按 track 分色；仅使用 BA 蓝/青/黄系，不含紫色）
     TRACK_COLORS = [
-        "#60a5fa",  # 蓝
-        "#a78bfa",  # 紫
-        "#34d399",  # 绿
-        "#f472b6",  # 粉
-        "#fbbf24",  # 黄
-        "#38bdf8",  # 青
-        "#fb923c",  # 橙
-        "#e879f9",  # 洋红
+        "#29A9D6",
+        "#2D4C72",
+        "#4FB9DF",
+        "#D9A21B",
+        "#1F7FA8",
+        "#7CC8E8",
+        "#3B6B8F",
+        "#8C6A2F",
     ]
 
     # 显示范围: 61 键 C2(36) ~ C7(96) — 匹配 KL Essential M3
@@ -286,7 +288,7 @@ class PianoLaneWidget(QWidget):
                     rating="perfect", pitch_ok=True, at=self._play_time,
                 )
                 self._floats.append({
-                    'text': 'PERFECT', 'color': '#22c55e',
+                    'text': 'PERFECT', 'color': '#1F7FA8',
                     'age_sec': 0.0, 'x_ratio': 0.5, 'base_y': self._judgment_line_y,
                 })
                 if self.on_judged:
@@ -298,7 +300,7 @@ class PianoLaneWidget(QWidget):
                 self._hits["miss"] += 1
                 self._hit_count += 1
                 self._floats.append({
-                    'text': 'WRONG', 'color': '#ef4444',
+                    'text': 'WRONG', 'color': '#9B3A3A',
                     'age_sec': 0.0, 'x_ratio': 0.5, 'base_y': self._judgment_line_y,
                 })
                 self.update()
@@ -345,10 +347,10 @@ class PianoLaneWidget(QWidget):
             rating=rating, pitch_ok=True, at=self._play_time,
         )
         rating_text = {"perfect": "PERFECT +100", "good": "GOOD +80", "ok": "OK +50", "miss": "MISS"}
-        rating_color = {"perfect": "#22c55e", "good": "#3b82f6", "ok": "#f59e0b", "miss": "#ef4444"}
+        rating_color = {"perfect": "#1F7FA8", "good": "#29A9D6", "ok": "#D9A21B", "miss": "#9B3A3A"}
         self._floats.append({
             'text': rating_text.get(rating, rating),
-            'color': rating_color.get(rating, '#fff'),
+            'color': rating_color.get(rating, '#2D4664'),
             'age_sec': 0.0, 'x_ratio': 0.5, 'base_y': self._judgment_line_y,
         })
         if self.on_judged:
@@ -425,7 +427,7 @@ class PianoLaneWidget(QWidget):
                     pitch_ok=True, at=self._play_time,
                 ))
                 self._floats.append({
-                    'text': 'MISS', 'color': '#ef4444',
+                    'text': 'MISS', 'color': '#9B3A3A',
                     'age_sec': 0.0, 'x_ratio': 0.5, 'base_y': self._judgment_line_y,
                 })
 
@@ -530,7 +532,7 @@ class PianoLaneWidget(QWidget):
         H = self.height()
 
         # 背景
-        p.fillRect(QRectF(0, 0, W, H), QColor("#1a1a2e"))
+        p.fillRect(QRectF(0, 0, W, H), QColor(QSS.FIELD))
 
         # 画黑白键背景
         self._draw_key_background(p, W, H)
@@ -546,7 +548,7 @@ class PianoLaneWidget(QWidget):
             for ti, name in enumerate(self._track_order):
                 color = QColor(self._track_colors[name])
                 p.fillRect(QRectF(lx, ly - 8, 12, 12), color)
-                p.setPen(QPen(QColor("#ddd")))
+                p.setPen(QPen(QColor(QSS.INK)))
                 label = name if len(self._track_order) <= 4 else f"#{ti + 1}"
                 p.drawText(QRectF(lx + 15, ly - 10, 160, 16),
                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -556,14 +558,14 @@ class PianoLaneWidget(QWidget):
         # 画判定线 — 贴底部，醒目
         jy = self._judgment_line_y
         # 先画粗发光带（判定区背景）
-        p.fillRect(QRectF(0, jy - 6, W, 10), QColor(251, 191, 36, 50))
-        # 再画亮黄粗线
-        pen = QPen(QColor("#fbbf24"))
+        p.fillRect(QRectF(0, jy - 6, W, 10), QColor(255, 211, 64, 55))
+        # 再画亮黄粗线（浅底上用深一档的琥珀黄保证对比度）
+        pen = QPen(QColor("#D9A21B"))
         pen.setWidth(3)
         p.setPen(pen)
         p.drawLine(QPointF(0, jy), QPointF(W, jy))
         # 判定线下方高亮（已过的区域）
-        p.fillRect(QRectF(0, jy, W, H - jy), QColor(251, 191, 36, 20))
+        p.fillRect(QRectF(0, jy, W, H - jy), QColor(255, 211, 64, 26))
 
         # 按键反馈：判定线正上方 22px 宽的绿条
         feedback_h = 18.0
@@ -571,7 +573,7 @@ class PianoLaneWidget(QWidget):
         for midi in self._pressed_notes:
             xr = self._pressed_key_rect(midi, fy_top, feedback_h)
             if xr is not None:
-                p.fillRect(xr, QColor(34, 197, 94, 180))
+                p.fillRect(xr, QColor(114, 218, 255, 190))
 
         # 画音符 — 判定后按结果色，未判定按轨道色
         for n in self._notes:
@@ -608,10 +610,10 @@ class PianoLaneWidget(QWidget):
             sec = max(0, int(self._prep_remaining_ms / 1000) + 1)
             if self._prep_remaining_ms <= 500:
                 label = 'GO!'
-                color = QColor('#22c55e')
+                color = QColor('#1F7FA8')
             else:
                 label = str(sec)
-                color = QColor('#fbbf24')
+                color = QColor('#D9A21B')
             font = p.font()
             font.setPointSize(min(120, int(H / 4)))
             font.setBold(True)
@@ -629,17 +631,18 @@ class PianoLaneWidget(QWidget):
         strip_h = max(60.0, H * 0.35)  # 底部 35% 是键位区
         strip_top = H - strip_h
 
-        # 键位区背景色（稍亮）
-        p.fillRect(QRectF(0, strip_top, W, strip_h), QColor("#1f1f35"))
+        # 键位区背景色
+        p.fillRect(QRectF(0, strip_top, W, strip_h), QColor(QSS.PALE))
 
         # 白键先画 — 只在底部 strip 区域
         for midi in range(self.RANGE_START, self.RANGE_END):
             if midi % 12 not in (0, 2, 4, 5, 7, 9, 11):
                 continue
             x = self._note_x(midi)
-            p.fillRect(QRectF(x, strip_top, key_w - 1, strip_h), QColor("#e8e8e8"))
+            p.fillRect(QRectF(x, strip_top, key_w - 1, strip_h), QColor(QSS.WHITE))
             # 键底部贴判定线区域
-            p.fillRect(QRectF(x, self._judgment_line_y - 6, key_w - 1, 10), QColor("#b0b0b0"))
+            p.fillRect(QRectF(x, self._judgment_line_y - 6, key_w - 1, 10),
+                       QColor("#D7E8F4"))
 
         # 黑键后画
         for midi in range(self.RANGE_START, self.RANGE_END):
@@ -649,10 +652,10 @@ class PianoLaneWidget(QWidget):
             x_center = self._note_x(prev_white) + key_w
             x = x_center - black_w / 2
             # 黑键只画在 strip 上半部（不贴到底，模拟真实钢琴）
-            p.fillRect(QRectF(x, strip_top, black_w, strip_h * 0.65), QColor("#0d0d14"))
+            p.fillRect(QRectF(x, strip_top, black_w, strip_h * 0.65), QColor(QSS.INK))
 
         # 分隔线：键位区和音符下落区之间
-        p.setPen(QPen(QColor("#3a3a5e")))
+        p.setPen(QPen(QColor(QSS.BORDER)))
         p.drawLine(QPointF(0, strip_top), QPointF(W, strip_top))
 
 # ============================================================
@@ -754,15 +757,14 @@ class PracticePlugin(Plugin):
         return self._build_panel()
 
     def _build_panel(self) -> QWidget:
-        root = QWidget()
+        root = BAPanel()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(18, 12, 16, 14)
+        layout.setSpacing(8)
 
         # 标题
-        title = QLabel("🎹 Practice — 竖向钢琴帘")
-        title.setStyleSheet("font-size: 16px; font-weight: bold; color: #e0e0e0;")
-        layout.addWidget(title)
+        title = BASectionTitle("Practice · 竖向钢琴帘")
+        layout.addWidget(title, 0, Qt.AlignmentFlag.AlignLeft)
 
         # 控制行
         ctrl = QHBoxLayout()
@@ -810,22 +812,26 @@ class PracticePlugin(Plugin):
 
         self._btn_import = QPushButton("导入 MIDI")
         self._btn_import.setMinimumHeight(28)
+        set_button_variant(self._btn_import, "white")
         self._btn_import.clicked.connect(self._on_import_midi)
         ctrl.addWidget(self._btn_import)
 
         self._btn_start = QPushButton("开始")
         self._btn_start.setMinimumHeight(28)
+        set_button_variant(self._btn_start, "primary")
         self._btn_start.clicked.connect(self._on_start)
         ctrl.addWidget(self._btn_start)
 
         self._btn_pause = QPushButton("暂停")
         self._btn_pause.setMinimumHeight(28)
+        set_button_variant(self._btn_pause, "pale")
         self._btn_pause.setEnabled(False)
         self._btn_pause.clicked.connect(self._on_pause)
         ctrl.addWidget(self._btn_pause)
 
         self._btn_reset = QPushButton("重置")
         self._btn_reset.setMinimumHeight(28)
+        set_button_variant(self._btn_reset, "white")
         self._btn_reset.clicked.connect(self._on_reset)
         ctrl.addWidget(self._btn_reset)
 
@@ -868,7 +874,8 @@ class PracticePlugin(Plugin):
 
         # 简化状态栏
         self._stats = QLabel('选择练习 → 导入 MIDI 或选 demo → 点 开始')
-        self._stats.setStyleSheet('color:#aaa; padding:2px 8px; font-size:12px; background:transparent;')
+        self._stats.setStyleSheet(
+            f'color:{QSS.MUTED}; padding:2px 8px; font-size:12px; background:transparent;')
         self._stats.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._stats.setFixedHeight(22)
         layout.addWidget(self._stats)
@@ -966,8 +973,8 @@ class PracticePlugin(Plugin):
                 f"[{result.rating.upper()}] Δ{result.delta_ms:+.0f}ms → "
                 f"得分 {score:.0f} | P{h['perfect']} G{h['good']} O{h['ok']} M{h['miss']}")
         # 谱面高亮刚判定的音符
-        color = {"perfect": "#22c55e", "good": "#3b82f6",
-                 "ok": "#f59e0b", "miss": "#ef4444"}.get(result.rating, "#fbbf24")
+        color = {"perfect": "#1F7FA8", "good": "#29A9D6",
+                 "ok": "#D9A21B", "miss": "#9B3A3A"}.get(result.rating, "#D9A21B")
         self._update_vex_highlight(result.note_id, color)
 
     def _on_finished(self):
@@ -1144,7 +1151,7 @@ class PracticePlugin(Plugin):
         return (f"if (typeof highlightVf === 'function') "
                 f"highlightVf({int(flat_index)}, '{color}');")
 
-    def _update_vex_highlight(self, flat_index: int, color: str = "#fbbf24"):
+    def _update_vex_highlight(self, flat_index: int, color: str = "#D9A21B"):
         if getattr(self, "_vexview", None) and getattr(self, "_vex_ready", False):
             self._vexview.page().runJavaScript(self._vex_highlight_js(flat_index, color))
 
