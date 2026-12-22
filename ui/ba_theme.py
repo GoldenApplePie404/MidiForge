@@ -56,8 +56,9 @@ from PyQt6.QtWidgets import (
 )
 
 from ui import style_qss as QSS
+from ui.resources import BA_ASSETS_DIR
 
-ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "ba"
+ASSETS_DIR = BA_ASSETS_DIR
 ICONS_DIR = ASSETS_DIR / "icons"
 LOGO_PATH = ASSETS_DIR / "midiforge-title.png"
 
