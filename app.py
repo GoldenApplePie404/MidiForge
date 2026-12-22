@@ -5,11 +5,13 @@ import traceback
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 import api
 from ui import style_qss as QSS
 from ui.main_window import MainWindow
+from ui.resources import BA_ASSETS_DIR
 
 def _app_root() -> Path:
     """应用根目录：冻结（PyInstaller）时取 exe 所在目录，源码运行时取仓库根。
@@ -146,6 +148,9 @@ def main() -> int:
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     qapp = QApplication(sys.argv)
     qapp.setStyleSheet(QSS.GLOBAL_QSS)
+    app_icon = BA_ASSETS_DIR / "midiforge.ico"
+    if app_icon.exists():
+        qapp.setWindowIcon(QIcon(str(app_icon)))
     win = MainWindow(app=app, plugins_dirs=[str(p) for p in PLUGIN_DIRS])
     win.show()
     smoke_out = _smoke_json_path()
