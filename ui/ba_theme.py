@@ -195,6 +195,141 @@ def _ensure_click_filter() -> None:
         app.installEventFilter(flt)
 
 
+class _BATabSweepOverlay(QWidget):
+    """页签切换时的轻扫层：斜向白/青带随切换方向扫过并淡出。
+
+    仅作为页签容器的透明子控件叠加显示，不改动页面本身（避免影响
+    QWebEngineView 等复杂子页面）。
+    """
+
+    def __init__(self, tabs: QWidget):
+        super().__init__(tabs)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setGeometry(tabs.rect())
+        self._t = 0.0
+        self._from_right = False
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(150)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._on_value)
+        self._anim.finished.connect(self._on_finished)
+        self.hide()
+
+    def start(self, from_right: bool = False) -> None:
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        self._from_right = from_right
+        self._t = 0.0
+        self.setGeometry(parent.rect())
+        self._anim.stop()
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self.show()
+        self.raise_()
+        self._anim.start()
+
+    def _on_value(self, value) -> None:
+        self._t = float(value)
+        self.update()
+
+    def _on_finished(self) -> None:
+        self.hide()
+        self._t = 0.0
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        t = max(0.0, min(1.0, self._t))
+        w, h = float(self.width()), float(self.height())
+        if w <= 0 or h <= 0:
+            return
+
+        # 1) 全区域淡浅蓝罩层，随扫过收束淡出
+        veil = int(40 * (1.0 - t) ** 1.2)
+        if veil > 0:
+            p.fillRect(self.rect(), QColor(234, 244, 255, veil))
+
+        # 2) 斜向高光带：t=0 从一侧屏外进入，t=1 从另一侧屏外离开
+        band = max(120.0, w * 0.26)
+        skew = h * 0.22
+        span = w + 2.0 * band + 2.0 * skew
+        if self._from_right:
+            lead = w + band + skew - span * t
+            x0, x1 = lead, lead + band
+        else:
+            lead = -band - skew + span * t
+            x0, x1 = lead - band, lead
+        fade = (1.0 - t) ** 0.85
+
+        p.setPen(Qt.PenStyle.NoPen)
+        # 主带（白）
+        p.setBrush(QColor(255, 255, 255, int(125 * fade)))
+        p.drawPolygon(QPolygonF([
+            QPointF(x0 + skew, 0), QPointF(x1 + skew, 0),
+            QPointF(x1 - skew, h), QPointF(x0 - skew, h),
+        ]))
+        # 青色窄带
+        c0, c1 = x0 + band * 0.30, x0 + band * 0.52
+        p.setBrush(QColor(114, 218, 255, int(95 * fade)))
+        p.drawPolygon(QPolygonF([
+            QPointF(c0 + skew, 0), QPointF(c1 + skew, 0),
+            QPointF(c1 - skew, h), QPointF(c0 - skew, h),
+        ]))
+        # 前缘亮线
+        p.setPen(QPen(QColor(255, 255, 255, int(170 * fade)), 2.0))
+        p.drawLine(QPointF(lead + skew, 0), QPointF(lead - skew, h))
+
+
+class _BATabSweep(QObject):
+    """页签轻扫控制器：监听 currentChanged，按切换方向触发扫光。"""
+
+    def __init__(self, tabs: QWidget):
+        super().__init__(tabs)
+        self._tabs = tabs
+        self._last = tabs.currentIndex()
+        self._overlay = _BATabSweepOverlay(tabs)
+        tabs.installEventFilter(self)
+        try:
+            tabs.currentChanged.connect(self._on_changed)
+        except Exception:
+            pass
+
+    def sync(self) -> None:
+        """页签被重新挂载（removeTab/insertTab）后同步当前页，避免方向误判。"""
+        self._last = self._tabs.currentIndex()
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self._tabs and event.type() == QEvent.Type.Resize:
+            self._overlay.setGeometry(self._tabs.rect())
+            if self._overlay.isVisible():
+                self._overlay.raise_()
+        return False
+
+    def _on_changed(self, index: int) -> None:
+        prev, self._last = self._last, index
+        if prev == index or prev < 0 or index < 0:
+            return
+        if getattr(self._tabs, "_suspend_sweep", False) or not animations_enabled():
+            return
+        try:
+            self._overlay.start(from_right=index < prev)
+        except RuntimeError:
+            pass
+
+
+def install_tab_sweep(tabs) -> None:
+    """为 QTabWidget / PluginTabs 安装页签切换轻扫过渡（幂等）。"""
+    if tabs is None or getattr(tabs, "_ba_tab_sweep", None) is not None:
+        return
+    tabs._ba_tab_sweep = _BATabSweep(tabs)
+
+
 def set_button_variant(button: QPushButton, variant: str = "pale") -> QPushButton:
     """设置按钮的 BA 填充类型：primary / accent / pale / white / ghost。"""
     _ensure_click_filter()

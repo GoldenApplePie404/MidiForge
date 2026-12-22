@@ -2,6 +2,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QLabel, QMenu, QTabWidget, QWidget
 
 from ui import style_qss as QSS
+from ui.ba_theme import install_tab_sweep
 
 
 _STATUS_LABEL = {
@@ -27,6 +28,9 @@ class PluginTabs(QTabWidget):
         tb = self.tabBar()
         tb.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         tb.customContextMenuRequested.connect(self._on_tab_menu)
+        # 页签切换轻扫过渡（启停/挂载页面期间由 _suspend_sweep 抑制）
+        self._suspend_sweep = False
+        install_tab_sweep(self)
 
     # ---- 挂载 / 刷新 ----
 
@@ -52,14 +56,22 @@ class PluginTabs(QTabWidget):
         title = self._title(name, status, enabled)
         self._name_widget[name] = widget
         self._enabled[name] = enabled
-        if old is None:
-            self.addTab(widget, title)
-            return
-        idx = self.indexOf(old)
-        self.removeTab(idx)
-        self.insertTab(idx, widget, title)
-        if old is not widget:
-            old.deleteLater()
+        # 重新挂载页面会触发 currentChanged，临时关闭轻扫过渡避免误闪
+        self._suspend_sweep = True
+        try:
+            if old is None:
+                self.addTab(widget, title)
+                return
+            idx = self.indexOf(old)
+            self.removeTab(idx)
+            self.insertTab(idx, widget, title)
+            if old is not widget:
+                old.deleteLater()
+        finally:
+            self._suspend_sweep = False
+            sweep = getattr(self, "_ba_tab_sweep", None)
+            if sweep is not None:
+                sweep.sync()
 
     def _placeholder(self, name: str, info: str = "") -> QLabel:
         text = f"插件 {name} 已停用。\n右键点击此标签可重新启用。"

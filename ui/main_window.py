@@ -6,7 +6,7 @@ import api
 from core.bindings import Binding, BindingSource
 from core.plugin_loader import PluginHost
 from midi.parser import MIDO_TYPE_MAP, ParsedMessage
-from ui.ba_theme import BABackground, BATopBar
+from ui.ba_theme import BABackground, BATopBar, install_tab_sweep
 from ui.bindings_view import BindingsView, BindingEditDialog
 from ui.channel_matrix import ChannelMatrix
 from ui.log_view import LogView
@@ -80,6 +80,8 @@ class MainWindow(QMainWindow):
         self.plugin_tabs.toggle_requested.connect(self._on_plugin_toggle)
         if self.plugin_tabs.count():
             self.tabs.addTab(self.plugin_tabs, "插件")
+        # 主界面 / 插件页签切换轻扫过渡
+        install_tab_sweep(self.tabs)
 
         # 插件管理菜单
         menu_plugin = self.menuBar().addMenu("插件")
