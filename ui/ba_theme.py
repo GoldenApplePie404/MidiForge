@@ -14,7 +14,18 @@ import os
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import (
+    QEasingCurve,
+    QEvent,
+    QObject,
+    QPointF,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    QVariantAnimation,
+    pyqtSignal,
+)
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -25,8 +36,10 @@ from PyQt6.QtGui import (
     QPen,
     QPixmap,
     QPolygonF,
+    QRadialGradient,
 )
 from PyQt6.QtWidgets import (
+    QApplication,
     QDialog,
     QDialogButtonBox,
     QFrame,
@@ -44,6 +57,19 @@ ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "ba"
 LOGO_PATH = ASSETS_DIR / "midiforge-title.png"
 
 
+def animations_enabled() -> bool:
+    """动效总开关：离屏环境（测试/截图）直接关闭，避免计时器与重绘干扰。"""
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        return False
+    app = QApplication.instance()
+    if app is None:
+        return False
+    try:
+        return str(app.platformName()).lower() != "offscreen"
+    except Exception:
+        return False
+
+
 def repolish(widget: QWidget) -> None:
     """属性变化后让样式表重新生效。"""
     style = widget.style()
@@ -53,8 +79,122 @@ def repolish(widget: QWidget) -> None:
     widget.update()
 
 
+class _BAClickOverlay(QWidget):
+    """按钮点击扩散波：透明子级，从点击点向外扩散青蓝光环并淡出。"""
+
+    def __init__(self, button: QPushButton):
+        super().__init__(button)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._t = 0.0
+        self._origin = QPointF(button.width() / 2.0, button.height() / 2.0)
+        # 圆角按钮（如弹窗关闭叉）按半径裁剪，普通按钮按 6px 圆角裁剪
+        self._clip_radius = (min(button.width(), button.height()) / 2.0
+                             if button.isFlat() else 6.0)
+        # 青蓝/黄底按钮上用白色高光，浅底按钮上用青蓝扩散，保证对比度
+        self._rgb = (255, 255, 255) if button.property("ba") in ("primary", "accent") else (114, 218, 255)
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(300)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._on_value)
+        self._anim.finished.connect(self._on_finished)
+
+    def start(self, pos: QPointF) -> None:
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        self._origin = QPointF(pos)
+        self.setGeometry(parent.rect())
+        self._anim.stop()
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(1.0)
+        self._t = 0.0
+        self.show()
+        self.raise_()
+        self._anim.start()
+
+    def _on_value(self, value) -> None:
+        self._t = float(value)
+        self.update()
+
+    def _on_finished(self) -> None:
+        parent = self.parentWidget()
+        if getattr(parent, "_ba_click_overlay", None) is self:
+            parent._ba_click_overlay = None
+        self.hide()
+        self.deleteLater()
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(self.rect()), self._clip_radius, self._clip_radius)
+        p.setClipPath(clip)
+
+        t = max(0.0, min(1.0, self._t))
+        w, h = float(self.width()), float(self.height())
+        ox, oy = self._origin.x(), self._origin.y()
+        max_r = math.hypot(max(ox, w - ox), max(oy, h - oy)) * 0.9 + 6.0
+        radius = max(5.0, max_r * (0.10 + 0.90 * t))
+        alpha = int((160 if self._rgb == (255, 255, 255) else 140) * (1.0 - t) ** 1.4)
+        r, g, b = self._rgb
+
+        # 径向柔光
+        grad = QRadialGradient(self._origin, radius)
+        grad.setColorAt(0.0, QColor(r, g, b, max(0, min(255, alpha))))
+        grad.setColorAt(0.72, QColor(r, g, b, max(0, int(alpha * 0.5))))
+        grad.setColorAt(1.0, QColor(r, g, b, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(grad)
+        p.drawEllipse(self._origin, radius, radius)
+
+        # 外圈光环
+        ring_alpha = int(185 * (1.0 - t))
+        if ring_alpha > 0:
+            ring_r = max(3.0, max_r * (0.05 + 0.87 * t))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(r, g, b, ring_alpha), 1.6))
+            p.drawEllipse(self._origin, ring_r, ring_r)
+
+
+class _BAClickFilter(QObject):
+    """应用级过滤器：所有可用 QPushButton 按下时生成扩散波（不拦截鼠标事件）。"""
+
+    def eventFilter(self, obj, event) -> bool:
+        if (event.type() == QEvent.Type.MouseButtonPress
+                and isinstance(obj, QPushButton)
+                and event.button() == Qt.MouseButton.LeftButton
+                and obj.isEnabled()
+                and animations_enabled()
+                and obj.width() > 0 and obj.height() > 0):
+            overlay = getattr(obj, "_ba_click_overlay", None)
+            if overlay is None:
+                overlay = _BAClickOverlay(obj)
+                obj._ba_click_overlay = overlay
+            try:
+                overlay.start(event.position())
+            except RuntimeError:
+                obj._ba_click_overlay = None
+        return False
+
+
+def _ensure_click_filter() -> None:
+    """安装按钮点击动效过滤器（每个 QApplication 仅一次）。"""
+    app = QApplication.instance()
+    if app is None:
+        return
+    if getattr(app, "_ba_click_filter", None) is None:
+        flt = _BAClickFilter(app)
+        app._ba_click_filter = flt
+        app.installEventFilter(flt)
+
+
 def set_button_variant(button: QPushButton, variant: str = "pale") -> QPushButton:
     """设置按钮的 BA 填充类型：primary / accent / pale / white / ghost。"""
+    _ensure_click_filter()
     button.setProperty("ba", variant)
     repolish(button)
     return button
@@ -289,6 +429,7 @@ class BATopBar(QWidget):
         self.setObjectName("baTopBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
         self.setFixedHeight(76)
+        _ensure_click_filter()
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(22, 8, 20, 8)
