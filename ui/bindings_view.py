@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog,
 
 from core.bindings import Binding, BindingConfig, BindingSource
 from ui import style_qss as QSS
+from ui.ba_theme import BADialog, BAPanel, BASectionTitle, make_button, set_button_variant
 
 
 # 匹配用的 MIDI 事件类型下拉选项
@@ -122,28 +123,36 @@ def _qt_event_to_key_str(event: QKeyEvent) -> str:
     return "+".join(parts)
 
 
-class RecordKeyDialog(QDialog):
+class RecordKeyDialog(BADialog):
     """录制一次按键（含组合键），用 keyboard 库做全局钩子，避免 Qt 焦点问题。"""
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("录制按键")
-        self.setFixedSize(400, 180)
+        super().__init__("录制按键", parent, min_width=400)
+        self.setFixedWidth(420)
+        self.resize(420, 260)
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self._result_key: str = ""
         self._pending_release = False
         self._last_state = {}  # key -> bool down
 
-        root = QVBoxLayout(self)
         tip = QLabel("按下你想绑定的按键或组合键...\n（按 Esc 取消）")
         tip.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        tip.setStyleSheet("font-size: 14px; color: #00f5ff; padding: 20px;")
-        root.addWidget(tip)
+        tip.setStyleSheet(f"font-size: 14px; color: {QSS.NAVY}; padding: 14px;")
+        self.body_layout.addWidget(tip)
 
         self._preview = QLabel("")
         self._preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._preview.setStyleSheet("font-size: 20px; font-weight: bold; color: #ff4488;")
-        root.addWidget(self._preview)
+        self._preview.setStyleSheet(
+            f"font-size: 22px; font-weight: 800; color: {QSS.NAVY};"
+            f" background-color: {QSS.WHITE}; border: 1px solid {QSS.BORDER};"
+            f" border-radius: 6px; padding: 8px;")
+        self.body_layout.addWidget(self._preview)
+        self.body_layout.addStretch(1)
+
+        self.footer_layout.addStretch(1)
+        btn_cancel = make_button("取消", "white", self)
+        btn_cancel.clicked.connect(self.reject)
+        self.footer_layout.addWidget(btn_cancel)
 
         # 启动全局键盘钩子（后台线程）+ Qt 定时器轮询同步到 UI
         try:
@@ -153,7 +162,7 @@ class RecordKeyDialog(QDialog):
         except Exception:
             self._hook = None
             self._supported = False
-            tip.setText("⚠ keyboard 库不可用，录制失败")
+            tip.setText("提示：keyboard 库不可用，录制失败")
 
         self._poll = QTimer(self)
         self._poll.setInterval(30)
@@ -200,25 +209,25 @@ class RecordKeyDialog(QDialog):
         return self._result_key
 
 
-class BindingEditDialog(QDialog):
+class BindingEditDialog(BADialog):
     """编辑单个 Binding（含 sources 列表 + 动作）。"""
 
     def __init__(self, binding: Optional[Binding] = None, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("编辑绑定")
+        super().__init__("编辑绑定", parent, min_width=540)
         self.setMinimumSize(540, 480)
         self.resize(560, 620)
         self._binding = binding or Binding(signal="新信号", sources=[BindingSource(type="midi")])
         self._sources: list = [BindingSource.from_dict(s.to_dict()) for s in self._binding.sources]
 
-        root = QVBoxLayout(self)
-
         # 中间主体内容进 QScrollArea
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
         scroll_content = QWidget()
         sroot = QVBoxLayout(scroll_content)
+        sroot.setContentsMargins(4, 4, 8, 8)
+        sroot.setSpacing(8)
 
         # 信号名
         form = QFormLayout()
@@ -227,7 +236,9 @@ class BindingEditDialog(QDialog):
         sroot.addLayout(form)
 
         # ---- 源列表 ----
-        sroot.addWidget(QLabel("<b>匹配源（任一命中即触发）</b>"))
+        src_caption = QLabel("匹配源（任一命中即触发）")
+        src_caption.setStyleSheet(f"color: {QSS.NAVY}; font-weight: 700;")
+        sroot.addWidget(src_caption)
         self.source_table = QTableWidget(0, 3)
         self.source_table.setHorizontalHeaderLabels(("类型", "参数", "预览"))
         self.source_table.verticalHeader().setVisible(False)
@@ -236,9 +247,9 @@ class BindingEditDialog(QDialog):
         sroot.addWidget(self.source_table)
 
         src_bar = QHBoxLayout()
-        self.add_src_btn = QPushButton("+ MIDI 源")
-        self.add_kbd_src_btn = QPushButton("+ 键盘源")
-        self.del_src_btn = QPushButton("− 删除选中源")
+        self.add_src_btn = make_button("+ MIDI 源", "pale")
+        self.add_kbd_src_btn = make_button("+ 键盘源", "pale")
+        self.del_src_btn = make_button("- 删除选中源", "white")
         src_bar.addWidget(self.add_src_btn)
         src_bar.addWidget(self.add_kbd_src_btn)
         src_bar.addWidget(self.del_src_btn)
@@ -295,7 +306,7 @@ class BindingEditDialog(QDialog):
         kbd_row = QHBoxLayout()
         self.kbd_key_edit = QLineEdit()
         self.kbd_key_edit.setPlaceholderText("如 f1 / ctrl+k / ctrl+shift+s")
-        self.kbd_record_btn = QPushButton("🎤 录制")
+        self.kbd_record_btn = make_button("录制", "white")
         self.kbd_record_btn.setFixedWidth(70)
         self.kbd_record_btn.clicked.connect(lambda: self._record_into(self.kbd_key_edit))
         kbd_row.addWidget(self.kbd_key_edit, 1)
@@ -306,19 +317,21 @@ class BindingEditDialog(QDialog):
         src_form.addRow(self.kbd_group)
         self._on_src_type_changed(0)
 
-        self.save_src_btn = QPushButton("保存到选中源")
+        self.save_src_btn = make_button("保存到选中源", "primary")
         sroot.addWidget(self.src_edit)
         sroot.addWidget(self.save_src_btn)
 
         # ---- 动作 ----
         sroot.addSpacing(8)
-        sroot.addWidget(QLabel("<b>触发后动作</b>"))
+        act_caption = QLabel("触发后动作")
+        act_caption.setStyleSheet(f"color: {QSS.NAVY}; font-weight: 700;")
+        sroot.addWidget(act_caption)
 
         act_form = QFormLayout()
         act_form.setContentsMargins(0, 0, 0, 0)
 
         # virtual_midi
-        self.vm_enable = QPushButton("切换 virtual_midi")
+        self.vm_enable = make_button("切换 virtual_midi", "pale")
         self.vm_enable.setCheckable(True)
         self.vm_enable.setChecked(bool(self._binding.virtual_midi))
         self.vm_enable.toggled.connect(lambda on: self.vm_group.setEnabled(on))
@@ -360,7 +373,7 @@ class BindingEditDialog(QDialog):
         act_form.addRow(self.vm_group)
 
         # key_out
-        self.key_enable = QPushButton("切换 key_out")
+        self.key_enable = make_button("切换 key_out", "pale")
         self.key_enable.setCheckable(True)
         self.key_enable.setChecked(bool(self._binding.key_out))
         act_form.addRow("模拟键盘按键:", self.key_enable)
@@ -373,7 +386,7 @@ class BindingEditDialog(QDialog):
         self.key_edit.setPlaceholderText("如 f1 / ctrl+k")
         if self._binding.key_out:
             self.key_edit.setText(self._binding.key_out.get("key", ""))
-        self.key_record_btn = QPushButton("🎤 录制")
+        self.key_record_btn = make_button("录制", "white")
         self.key_record_btn.setFixedWidth(70)
         self.key_record_btn.clicked.connect(lambda: self._record_into(self.key_edit))
         key_row.addWidget(self.key_edit, 1)
@@ -384,17 +397,10 @@ class BindingEditDialog(QDialog):
 
         sroot.addLayout(act_form)
 
-        # 完成 scroll 内容，添加到 root
+        # 完成 scroll 内容，固定到底部按钮
         scroll.setWidget(scroll_content)
-        root.addWidget(scroll, 1)
-
-        # 底部按钮固定
-        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        btns.button(QDialogButtonBox.StandardButton.Ok).setText("确定")
-        btns.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
-        btns.accepted.connect(self._accept)
-        btns.rejected.connect(self.reject)
-        root.addWidget(btns)
+        self.body_layout.addWidget(scroll, 1)
+        self.add_button_box("确定", "取消", accept_slot=self._accept)
 
         # 信号连接
         self.add_src_btn.clicked.connect(lambda: self._add_source("midi"))
@@ -437,12 +443,15 @@ class BindingEditDialog(QDialog):
         self._recording_held.clear()
         self._recording_original_text = target.text()
         target.setText("按下按键... (Esc 取消)")
-        target.setStyleSheet("background-color: #3a1a2a; color: #ff4488;")
+        target.setStyleSheet(
+            f"background-color: {QSS.PALE}; color: {QSS.NAVY}; border: 1px solid {QSS.CYAN};")
         # 找到对应的录制按钮，改文字
         btn = self.key_record_btn if target is self.key_edit else self.kbd_record_btn
         self._recording_btn = btn
-        btn.setText("⏹ 停止")
-        btn.setStyleSheet("background-color: #ff4488; color: white;")
+        btn.setText("停止")
+        btn.setStyleSheet(
+            f"background-color: {QSS.YELLOW}; color: {QSS.NAVY};"
+            f" border: 1px solid #E3BC2B; font-weight: 700;")
         self.activateWindow()
         self.setFocus()
 
@@ -452,7 +461,7 @@ class BindingEditDialog(QDialog):
         self._recording_target.setText(self._recording_original_text)
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
-            self._recording_btn.setText("🎤 录制")
+            self._recording_btn.setText("录制")
             self._recording_btn.setStyleSheet("")
         self._recording_target = None
         self._recording_btn = None
@@ -464,7 +473,7 @@ class BindingEditDialog(QDialog):
         self._recording_target.setText(key_str)
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
-            self._recording_btn.setText("🎤 录制")
+            self._recording_btn.setText("录制")
             self._recording_btn.setStyleSheet("")
         self._recording_target = None
         self._recording_btn = None
@@ -489,7 +498,9 @@ class BindingEditDialog(QDialog):
                 # 实时预览
                 preview = "+".join(sorted(self._recording_held))
                 self._recording_target.setText(preview)
-                self._recording_target.setStyleSheet("background-color: #2a3a1a; color: #44ff88;")
+                self._recording_target.setStyleSheet(
+                    f"background-color: {QSS.PALE}; color: {QSS.NAVY};"
+                    f" border: 1px solid {QSS.CYAN};")
                 return True
         elif self._recording_target is not None and event.type() == QEvent.Type.KeyRelease:
             # 等所有键松开后提交结果
@@ -614,29 +625,30 @@ class BindingEditDialog(QDialog):
         return self._binding
 
 
-class BindingsView(QFrame):
+class BindingsView(BAPanel):
     """绑定配置编辑器：表格 + 新增/编辑/删除 + 导入导出。"""
 
     def __init__(self, config: BindingConfig, parent=None):
         super().__init__(parent)
-        self.setObjectName("panel")
         self._config = config
         self._app = None  # 可由外部注入
         self._loading = False  # True = 正在重建表格，屏蔽 itemChanged
 
         root = QVBoxLayout(self)
+        root.setContentsMargins(16, 10, 14, 12)
+        root.setSpacing(8)
 
         bar = QHBoxLayout()
-        title = QLabel("信号绑定")
-        title.setObjectName("sectionTitle")
-        self.add_btn = QPushButton("新增绑定")
-        self.edit_btn = QPushButton("编辑")
-        self.test_btn = QPushButton("测试触发")
-        self.del_btn = QPushButton("删除")
-        self.export_btn = QPushButton("导出 JSON")
-        self.import_btn = QPushButton("导入 JSON")
+        bar.setSpacing(6)
+        title = BASectionTitle("信号绑定")
+        self.add_btn = make_button("新增绑定", "primary")
+        self.edit_btn = make_button("编辑", "pale")
+        self.test_btn = make_button("测试触发", "pale")
+        self.del_btn = make_button("删除", "white")
+        self.export_btn = make_button("导出 JSON", "white")
+        self.import_btn = make_button("导入 JSON", "white")
 
-        bar.addWidget(title)
+        bar.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
         bar.addStretch(1)
         for w in (self.add_btn, self.edit_btn, self.test_btn, self.del_btn, self.export_btn, self.import_btn):
             bar.addWidget(w)
