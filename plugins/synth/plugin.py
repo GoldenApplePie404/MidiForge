@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle
 
 _HERE = Path(__file__).parent
 if str(_HERE) not in sys.path:
@@ -140,12 +141,12 @@ class _Knob(QWidget):
             p.drawArc(rect, 225 * 16, -270 * 16)
             span = int(-270 * 16 * self._t / 127.0)
             if span != 0:
-                p.setPen(QPen(QColor(QSS.PRIMARY), 3))
+                p.setPen(QPen(QColor(QSS.ICON), 3.2))
                 p.drawArc(rect, 225 * 16, span)
 
             ang = math.radians(225.0 - 270.0 * self._t / 127.0)
             ca, sa = math.cos(ang), math.sin(ang)
-            p.setPen(QPen(QColor(QSS.TEXT), 2))
+            p.setPen(QPen(QColor(QSS.INK), 2))
             p.drawLine(QPointF(cx + (r - 7.0) * ca, cy - (r - 7.0) * sa),
                        QPointF(cx + (r - 1.0) * ca, cy - (r - 1.0) * sa))
 
@@ -234,7 +235,7 @@ class _Scope(QWidget):
         try:
             w = float(self.width())
             h = float(self.height())
-            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.BG))
+            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.FIELD))
 
             p.setPen(QPen(QColor(QSS.BORDER), 1))
             for frac in (0.25, 0.5, 0.75):
@@ -246,7 +247,7 @@ class _Scope(QWidget):
                 amp = mid - 4.0
                 cols = min(self.MAX_COLS, max(2, int(w)))
                 step = n / float(cols)
-                p.setPen(QPen(QColor(QSS.PRIMARY), 1))
+                p.setPen(QPen(QColor(QSS.NAVY), 1))
                 for i in range(cols):
                     lo = int(i * step)
                     hi = max(lo + 1, int((i + 1) * step))
@@ -296,7 +297,7 @@ class _AdsrGraph(QWidget):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             w = float(self.width())
             h = float(self.height())
-            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.BG))
+            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.FIELD))
 
             left, right = 7.0, w - 7.0
             top, bot = 10.0, h - 16.0
@@ -315,8 +316,8 @@ class _AdsrGraph(QWidget):
             pts = [QPointF(x0, bot), QPointF(x1, top),
                    QPointF(x2, sy), QPointF(x3, sy), QPointF(x4, bot)]
 
-            fill = QColor(QSS.PRIMARY)
-            fill.setAlpha(48)
+            fill = QColor(QSS.CYAN)
+            fill.setAlpha(90)
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(fill)
             p.drawPolygon(QPolygonF(pts + [QPointF(x0, bot)]))
@@ -328,10 +329,10 @@ class _AdsrGraph(QWidget):
 
             # 包络曲线 + 拐点
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(QSS.PRIMARY), 2))
+            p.setPen(QPen(QColor(QSS.NAVY), 2))
             p.drawPolyline(QPolygonF(pts))
-            p.setBrush(QColor(QSS.ACCENT))
-            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(QSS.YELLOW))
+            p.setPen(QPen(QColor(QSS.NAVY), 1))
             for pt in pts[1:4]:
                 p.drawEllipse(pt, 2.4, 2.4)
 
@@ -381,7 +382,7 @@ class _WaveShape(QWidget):
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             w = float(self.width())
             h = float(self.height())
-            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.BG))
+            p.fillRect(QRectF(0.0, 0.0, w, h), QColor(QSS.FIELD))
             p.setPen(QPen(QColor(QSS.BORDER), 1))
             p.drawLine(QPointF(0.0, h / 2.0), QPointF(w, h / 2.0))
 
@@ -389,7 +390,7 @@ class _WaveShape(QWidget):
             mid = h / 2.0
             amp = mid - 4.0
             xs = np.linspace(2.0, w - 2.0, ys.size)
-            p.setPen(QPen(QColor(QSS.PRIMARY), 1.6))
+            p.setPen(QPen(QColor(QSS.NAVY), 1.6))
             p.drawPolyline(QPolygonF(
                 [QPointF(float(x), float(mid - v * amp)) for x, v in zip(xs, ys)]))
         finally:
@@ -696,15 +697,13 @@ class SynthLab(Plugin):
     # ============ 面板 ============
 
     def create_panel(self) -> QWidget:
-        box = QWidget()
-        box.setStyleSheet(f"background-color: {QSS.BG}; border-radius: 8px;")
+        box = BAPanel()
         root = QVBoxLayout(box)
-        root.setContentsMargins(12, 12, 12, 12)
+        root.setContentsMargins(18, 12, 16, 14)
         root.setSpacing(8)
 
-        title = QLabel("🎹 SynthLab · 实时减法合成器")
-        title.setStyleSheet(f"color: {QSS.TEXT}; font-size: 14px; font-weight: 700;")
-        root.addWidget(title)
+        title = BASectionTitle("SynthLab · 实时减法合成器")
+        root.addWidget(title, 0, Qt.AlignmentFlag.AlignLeft)
 
         hint = QLabel("只接收 MIDI 键盘发声，不对外转发 · 旋钮：拖拽/滚轮调节，双击复位，"
                       "右键可解绑 CC 或恢复默认 · 点 “L” 后再推一下推杆即可学习绑定")
@@ -771,20 +770,21 @@ class SynthLab(Plugin):
         card = QFrame()
         card.setObjectName("synthCard")
         card.setStyleSheet(
-            f"QFrame#synthCard {{ background-color: {QSS.CARD}; "
-            f"border: 1px solid {QSS.BORDER}; border-radius: 10px; }}")
+            f"QFrame#synthCard {{ background-color: #F7FBFF; "
+            f"border: 1px solid {QSS.BORDER}; border-left: 4px solid {QSS.CYAN};"
+            f" border-radius: 8px; }}")
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(10, 8, 10, 10)
+        lay.setContentsMargins(12, 8, 10, 10)
         lay.setSpacing(6)
 
         head = QHBoxLayout()
         head.setSpacing(6)
         bar = QFrame()
-        bar.setFixedSize(3, 11)
-        bar.setStyleSheet(f"background-color: {QSS.PRIMARY}; border-radius: 1px;")
+        bar.setFixedSize(3, 12)
+        bar.setStyleSheet(f"background-color: {QSS.NAVY}; border-radius: 1px;")
         head.addWidget(bar)
         lbl = QLabel(title)
-        lbl.setStyleSheet(f"color: {QSS.TEXT}; font-size: 11px; font-weight: 700;")
+        lbl.setStyleSheet(f"color: {QSS.NAVY}; font-size: 11px; font-weight: 700;")
         head.addWidget(lbl)
         head.addStretch(1)
         lay.addLayout(head)
@@ -793,7 +793,7 @@ class SynthLab(Plugin):
     def _build_scope_card(self) -> QFrame:
         card, lay, head = self._card("输出波形")
         hint = QLabel("实时")
-        hint.setStyleSheet(f"color: {QSS.ACCENT}; font-size: 9px;")
+        hint.setStyleSheet(f"color: {QSS.ICON}; font-size: 9px; font-weight: 700;")
         head.addWidget(hint)
         self._scope = _Scope(self._engine)
         lay.addWidget(self._scope)

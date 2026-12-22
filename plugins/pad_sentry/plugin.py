@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle
 
 
 # ---- 默认配置 ----
@@ -124,21 +125,25 @@ class _PadButton(QFrame):
 
         self.id_label = QLabel(label)
         self.id_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.id_label.setStyleSheet(f"color: {QSS.TEXT}; font-size: 11px; font-weight: 700;")
+        self.id_label.setStyleSheet(
+            f"color: {QSS.INK}; font-size: 11px; font-weight: 700; background: transparent;")
 
         self.name_label = QLabel(note_name)
         self.name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.name_label.setStyleSheet(f"color: {QSS.MUTED}; font-size: 10px;")
+        self.name_label.setStyleSheet(
+            f"color: {QSS.MUTED}; font-size: 10px; background: transparent;")
 
         # 独立音量标记：100% 时留空，只有调过才显示，避免视觉噪音
         self.vol_label = QLabel("")
         self.vol_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.vol_label.setStyleSheet(f"color: {QSS.ACCENT}; font-size: 9px;")
+        self.vol_label.setStyleSheet(
+            f"color: {QSS.NAVY}; font-size: 9px; font-weight: 700; background: transparent;")
 
         layout.addWidget(self.id_label)
         layout.addWidget(self.name_label)
         layout.addWidget(self.vol_label)
         layout.addStretch(1)
+        self._refresh_style()
 
     @pyqtProperty(float)
     def brightness(self):
@@ -150,14 +155,14 @@ class _PadButton(QFrame):
         self._refresh_style()
 
     def _refresh_style(self):
-        # 线性插值 base ↔ glow，brightness=1 时完全变成 glow 色
-        base_bg = QColor(QSS.CARD)
-        glow = QColor(QSS.ACCENT)
+        # 线性插值 浅蓝底 ↔ 青蓝触发态，brightness=1 时完全变成青蓝
+        base_bg = QColor(QSS.PALE)
+        glow = QColor(QSS.CYAN)
         r = int(base_bg.red() * (1 - self._brightness) + glow.red() * self._brightness)
         g = int(base_bg.green() * (1 - self._brightness) + glow.green() * self._brightness)
         b = int(base_bg.blue() * (1 - self._brightness) + glow.blue() * self._brightness)
         self.setStyleSheet(
-            f"QFrame#padCell {{ border: 1px solid {QSS.BORDER}; "
+            f"QFrame#padCell {{ border: 1px solid {QSS.ICON}; "
             f"border-radius: 8px; background-color: rgb({r},{g},{b}); }}"
         )
 
@@ -318,15 +323,14 @@ class PadSentry(Plugin):
     # ---- UI ----
     def create_panel(self) -> QWidget:
         """插件面板：2×4 网格 + 发声开关 + 音量滑块 + 采样就绪状态。"""
-        box = QWidget()
-        box.setStyleSheet(f"background-color: {QSS.BG}; border-radius: 8px;")
+        box = BAPanel()
+        box.setStyleSheet("QWidget { background: transparent; }")
         root = QVBoxLayout(box)
-        root.setContentsMargins(12, 12, 12, 12)
+        root.setContentsMargins(18, 12, 16, 14)
         root.setSpacing(10)
 
-        title = QLabel("🎛 PadSentry · 指鼓演奏")
-        title.setStyleSheet(f"color: {QSS.TEXT}; font-size: 14px; font-weight: 700;")
-        root.addWidget(title)
+        title = BASectionTitle("PadSentry · 指鼓演奏")
+        root.addWidget(title, 0, Qt.AlignmentFlag.AlignLeft)
 
         rng = self.config.get("cc_range", [0, 0])
         hint_text = f"监听 CC #{rng[0]}~#{rng[1]}（共 {len(self.config['pads'])} 个 pad）"
