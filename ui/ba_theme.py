@@ -33,6 +33,7 @@ from PyQt6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
+    QIcon,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -87,6 +88,7 @@ class _BAClickOverlay(QWidget):
 
     def __init__(self, button: QPushButton):
         super().__init__(button)
+        self._button = button
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -134,7 +136,14 @@ class _BAClickOverlay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         clip = QPainterPath()
-        clip.addRoundedRect(QRectF(self.rect()), self._clip_radius, self._clip_radius)
+        shape_fn = getattr(self._button, "_shape_path", None)
+        if callable(shape_fn):
+            try:
+                clip = shape_fn(2.0)
+            except Exception:
+                clip = QPainterPath()
+        if clip.isEmpty():
+            clip.addRoundedRect(QRectF(self.rect()), self._clip_radius, self._clip_radius)
         p.setClipPath(clip)
 
         t = max(0.0, min(1.0, self._t))
@@ -330,16 +339,284 @@ def install_tab_sweep(tabs) -> None:
     tabs._ba_tab_sweep = _BATabSweep(tabs)
 
 
+# BA 按钮填充与状态配色（仅使用青蓝/浅蓝/白/黄四色填充，危险操作用白底暗红描边文字）
+_BUTTON_PALETTE = {
+    "primary": {
+        "bg": QSS.CYAN, "hover": "#8BE2FF", "press": QSS.PRESS, "checked": QSS.PRESS,
+        "border": "#4FB9DF", "hover_border": "#4FB9DF", "press_border": "#3FA9CC",
+        "text": QSS.INK, "icon": QSS.INK,
+    },
+    "accent": {
+        "bg": QSS.YELLOW, "hover": "#FFE06B", "press": "#F2C22F", "checked": "#F2C22F",
+        "border": "#E3BC2B", "hover_border": "#E3BC2B", "press_border": "#D4AE1F",
+        "text": QSS.NAVY, "icon": QSS.NAVY,
+    },
+    "pale": {
+        "bg": QSS.PALE, "hover": QSS.HOVER, "press": QSS.CYAN, "checked": QSS.CYAN,
+        "border": "#9FD3EF", "hover_border": QSS.CYAN, "press_border": "#4FB9DF",
+        "text": QSS.INK, "icon": QSS.ICON,
+    },
+    "white": {
+        "bg": QSS.WHITE, "hover": QSS.PALE, "press": QSS.CYAN, "checked": QSS.CYAN,
+        "border": QSS.BORDER, "hover_border": QSS.CYAN, "press_border": "#4FB9DF",
+        "text": QSS.INK, "icon": QSS.ICON,
+    },
+    "ghost": {
+        "bg": None, "hover": QSS.PALE, "press": QSS.CYAN, "checked": QSS.CYAN,
+        "border": None, "hover_border": QSS.BORDER, "press_border": "#4FB9DF",
+        "text": QSS.NAVY, "icon": QSS.NAVY,
+    },
+    "danger": {
+        "bg": QSS.WHITE, "hover": QSS.PALE, "press": QSS.PALE, "checked": QSS.PALE,
+        "border": QSS.ERROR, "hover_border": QSS.ERROR, "press_border": QSS.ERROR,
+        "text": QSS.ERROR, "icon": QSS.ERROR,
+    },
+}
+
+
+class BAPushButton(QPushButton):
+    """BA 斜切按钮：背景为小角度平行四边形，文字与图标保持正立。
+
+    - ba 属性决定填充：primary / accent / pale / white / ghost / danger；
+    - _ba_angle 控制背景倾斜（默认 10°，密集小按钮可设 0°，入口类可设 30°）；
+    - 按下时视觉缩放 0.95 并回弹（离屏环境跳过动画，保留终态）；
+    - 保留 QPushButton 的点击、焦点、键盘与无障碍语义，不倾斜内容与命中区域。
+    """
+
+    def __init__(self, text: str = "", parent: QWidget | None = None,
+                 variant: str = "pale", angle: float = 10.0, icon=None):
+        super().__init__(text, parent)
+        self.setProperty("ba", variant)
+        self._ba_angle = float(angle)
+        self._ba_icon_src = None
+        self._ba_icon_cache: dict = {}
+        self._press_scale = 1.0
+        self._scale_anim: QVariantAnimation | None = None
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        if icon is not None:
+            self.set_icon(icon)
+        self.pressed.connect(lambda: self._animate_scale(0.95))
+        self.released.connect(lambda: self._animate_scale(1.0))
+        self.toggled.connect(lambda _checked: self.update())
+
+    # ---- 图标 ----
+
+    def set_icon(self, icon) -> None:
+        """设置按钮图标：支持 QIcon 或 SVG/PNG 路径。"""
+        self._ba_icon_src = icon
+        self._ba_icon_cache.clear()
+        self.updateGeometry()
+        self.update()
+
+    def _icon_size(self, height: float) -> int:
+        return 12 if height < 24.0 else 16
+
+    def _icon_pixmap(self, size: int) -> QPixmap | None:
+        src = self._ba_icon_src
+        if src is None:
+            return None
+        key = (id(src), int(size))
+        if key not in self._ba_icon_cache:
+            pix = QPixmap()
+            try:
+                if isinstance(src, QIcon):
+                    pix = src.pixmap(QSize(size, size))
+                elif str(src):
+                    pix = QIcon(str(src)).pixmap(QSize(size, size))
+            except Exception:
+                pix = QPixmap()
+            self._ba_icon_cache[key] = pix
+        pix = self._ba_icon_cache[key]
+        return pix if not pix.isNull() else None
+
+    # ---- 几何 ----
+
+    def _slant(self, height: float) -> float:
+        if not self._ba_angle:
+            return 0.0
+        return height * math.tan(math.radians(self._ba_angle))
+
+    def _shape_path(self, inset: float = 2.0) -> QPainterPath:
+        """返回斜切底板路径（按钮局部坐标），供自绘与点击特效裁剪复用。"""
+        w, h = float(self.width()), float(self.height())
+        if w <= 2.0 or h <= 2.0:
+            path = QPainterPath()
+            path.addRect(QRectF(0.0, 0.0, max(0.0, w), max(0.0, h)))
+            return path
+        inset = min(max(0.0, float(inset)), (h - 1.0) / 2.0, (w - 1.0) / 2.0)
+        inner_h = h - 2.0 * inset
+        inner_w = w - 2.0 * inset
+        skew = min(self._slant(inner_h), inner_w * 0.45)
+        path = QPainterPath()
+        path.moveTo(inset + skew, inset)
+        path.lineTo(w - inset, inset)
+        path.lineTo(w - inset - skew, h - inset)
+        path.lineTo(inset, h - inset)
+        path.closeSubpath()
+        return path
+
+    def _content_height(self) -> float:
+        fm = QFontMetrics(self.font())
+        return float(max(30, fm.height() + 12))
+
+    def sizeHint(self) -> QSize:
+        h = self._content_height()
+        fm = QFontMetrics(self.font())
+        icon_size = self._icon_size(h)
+        has_icon = self._icon_pixmap(icon_size) is not None
+        content = fm.horizontalAdvance(self.text()) + (icon_size + 6 if has_icon else 0)
+        pad = 14.0
+        w = math.ceil(content + 2.0 * (pad + self._slant(h)))
+        if not self.text():
+            w = max(w, 44)
+        return QSize(int(w), int(round(h)))
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    # ---- 状态配色 ----
+
+    def _state_colors(self) -> tuple[str | None, str | None, str, str]:
+        """返回 (填充色或 None, 描边色或 None, 文字色, 图标色)。"""
+        variant = str(self.property("ba") or "pale")
+        pal = _BUTTON_PALETTE.get(variant, _BUTTON_PALETTE["pale"])
+        if not self.isEnabled():
+            return QSS.DISABLED_BG, "#C9D5DF", QSS.DISABLED_TEXT, QSS.DISABLED_TEXT
+        if self.isDown():
+            return pal["press"], pal["press_border"], pal["text"], pal["icon"]
+        if self.isChecked():
+            return pal["checked"], pal["press_border"], pal["text"], pal["icon"]
+        if self.underMouse():
+            return pal["hover"], pal["hover_border"], pal["text"], pal["icon"]
+        return pal["bg"], pal["border"], pal["text"], pal["icon"]
+
+    # ---- 按压缩放 ----
+
+    def _animate_scale(self, target: float) -> None:
+        if not animations_enabled():
+            self._press_scale = float(target)
+            self._scale_anim = None
+            self.update()
+            return
+        if self._scale_anim is None:
+            anim = QVariantAnimation(self)
+            anim.valueChanged.connect(self._on_scale_value)
+            self._scale_anim = anim
+        anim = self._scale_anim
+        anim.stop()
+        anim.setStartValue(float(self._press_scale))
+        anim.setEndValue(float(target))
+        if target < 1.0:
+            anim.setDuration(70)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        else:
+            anim.setDuration(167)
+            anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.start()
+
+    def _on_scale_value(self, value) -> None:
+        self._press_scale = float(value)
+        self.update()
+
+    def hideEvent(self, event) -> None:
+        # 隐藏时清理按压残留，避免再次出现时停在缩小态
+        if self._scale_anim is not None:
+            self._scale_anim.stop()
+        self._press_scale = 1.0
+        super().hideEvent(event)
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.EnabledChange:
+            self.update()
+
+    def enterEvent(self, event) -> None:
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self.update()
+
+    # ---- 绘制 ----
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w, h = float(self.width()), float(self.height())
+        if w <= 0 or h <= 0:
+            return
+
+        scale = self._press_scale
+        if abs(scale - 1.0) > 1e-4:
+            cx, cy = w / 2.0, h / 2.0
+            p.translate(cx, cy)
+            p.scale(scale, scale)
+            p.translate(-cx, -cy)
+
+        bg, border, text_color, icon_color = self._state_colors()
+        plate = self._shape_path(2.0)
+
+        # 1) 斜切底板
+        if bg is not None:
+            p.fillPath(plate, QColor(bg))
+        # 2) 亮面棱层：顶部白色高光向下渐隐（白底/禁用态不需要）
+        if bg is not None and self.isEnabled() and bg.upper() != QSS.WHITE.upper():
+            gloss = QLinearGradient(0.0, 2.0, 0.0, max(3.0, h * 0.62))
+            gloss.setColorAt(0.0, QColor(255, 255, 255, 82))
+            gloss.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.fillPath(plate, gloss)
+        # 3) 描边
+        if border:
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(border), 1.2))
+            p.drawPath(plate)
+
+        # 4) 焦点轮廓：藏青细环，位于斜切底板外侧但不裁切
+        if self.hasFocus():
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(QSS.NAVY), 1.8))
+            p.drawPath(self._shape_path(0.7))
+
+        # 5) 图标 + 文字（保持正立，整体居中）
+        fm = QFontMetrics(self.font())
+        icon_size = self._icon_size(h)
+        pix = self._icon_pixmap(icon_size)
+        display = self.text()
+        slant = self._slant(h)
+        avail = max(0.0, w - 2.0 * (slant + 8.0) - (icon_size + 6 if pix is not None else 0))
+        if display and fm.horizontalAdvance(display) > avail > 0:
+            display = fm.elidedText(display, Qt.TextElideMode.ElideRight, int(avail))
+        tw = fm.horizontalAdvance(display)
+        has_icon = pix is not None
+        total = tw + (icon_size + 6 if has_icon else 0)
+        x = (w - total) / 2.0
+        if has_icon:
+            dpr = max(1.0, float(pix.devicePixelRatio()))
+            ph = pix.height() / dpr
+            if not self.isEnabled():
+                p.setOpacity(0.55)
+            p.drawPixmap(QPointF(x, (h - ph) / 2.0), pix)
+            if not self.isEnabled():
+                p.setOpacity(1.0)
+            x += icon_size + 6
+        p.setPen(QColor(text_color))
+        p.setFont(self.font())
+        baseline = (h + fm.ascent() - fm.descent()) / 2.0
+        p.drawText(QPointF(x, baseline), display)
+
+
 def set_button_variant(button: QPushButton, variant: str = "pale") -> QPushButton:
-    """设置按钮的 BA 填充类型：primary / accent / pale / white / ghost。"""
+    """设置按钮的 BA 填充类型：primary / accent / pale / white / ghost / danger。"""
     _ensure_click_filter()
     button.setProperty("ba", variant)
     repolish(button)
     return button
 
 
-def make_button(text: str, variant: str = "pale", parent: QWidget | None = None) -> QPushButton:
-    button = QPushButton(text, parent)
+def make_button(text: str, variant: str = "pale", parent: QWidget | None = None,
+                icon=None, angle: float = 10.0) -> QPushButton:
+    button = BAPushButton(text, parent=parent, variant=variant, angle=angle, icon=icon)
     return set_button_variant(button, variant)
 
 
@@ -668,15 +945,15 @@ class BATopBar(QWidget):
         layout.addWidget(self.subtitle, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addStretch(1)
 
-        # 右侧功能入口：替代原生菜单栏，保持 BA 顶栏单一层次
-        self.btn_plugins = make_button("管理插件…", "white", self)
+        # 右侧功能入口：替代原生菜单栏，使用更大斜角呼应 BA 入口卡
+        self.btn_plugins = make_button("管理插件…", "white", self, angle=30.0)
         self.btn_plugins.setObjectName("baTopAction")
         self.btn_plugins.setAccessibleName("管理插件")
         self.btn_plugins.setToolTip("打开插件管理")
         self.btn_plugins.clicked.connect(self.plugin_manager_clicked.emit)
         layout.addWidget(self.btn_plugins, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.btn_audio = make_button("音频设置…", "white", self)
+        self.btn_audio = make_button("音频设置…", "white", self, angle=30.0)
         self.btn_audio.setObjectName("baTopAction")
         self.btn_audio.setAccessibleName("音频设置")
         self.btn_audio.setToolTip("打开音频设置")

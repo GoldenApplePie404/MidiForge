@@ -449,9 +449,7 @@ class BindingEditDialog(BADialog):
         btn = self.key_record_btn if target is self.key_edit else self.kbd_record_btn
         self._recording_btn = btn
         btn.setText("停止")
-        btn.setStyleSheet(
-            f"background-color: {QSS.YELLOW}; color: {QSS.NAVY};"
-            f" border: 1px solid #E3BC2B; font-weight: 700;")
+        set_button_variant(btn, "accent")
         self.activateWindow()
         self.setFocus()
 
@@ -462,7 +460,7 @@ class BindingEditDialog(BADialog):
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
             self._recording_btn.setText("录制")
-            self._recording_btn.setStyleSheet("")
+            set_button_variant(self._recording_btn, "white")
         self._recording_target = None
         self._recording_btn = None
         self._recording_held.clear()
@@ -474,7 +472,7 @@ class BindingEditDialog(BADialog):
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
             self._recording_btn.setText("录制")
-            self._recording_btn.setStyleSheet("")
+            set_button_variant(self._recording_btn, "white")
         self._recording_target = None
         self._recording_btn = None
         self._recording_held.clear()
