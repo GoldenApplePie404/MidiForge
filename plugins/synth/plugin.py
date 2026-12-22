@@ -662,6 +662,7 @@ class SynthLab(Plugin):
                               self._audio.info["device"])
             if self._panel is not None:
                 self._btn_audio.setText("停止音频" if ok else "启动音频")
+                self._btn_audio.set_icon("stop" if ok else "play")
                 if not ok:
                     self._lbl_audio.setText(
                         f"音频启动失败：{self._audio.info['last_error']}")
@@ -678,6 +679,7 @@ class SynthLab(Plugin):
                 self._audio.stop()
                 if self._panel is not None:
                     self._btn_audio.setText("启动音频")
+                    self._btn_audio.set_icon("play")
             if self._panel is None:
                 return
             info = self._audio.info
@@ -898,7 +900,8 @@ class SynthLab(Plugin):
         self._combo_dev.setCurrentIndex(pos if pos >= 0 else 0)
         bar.addWidget(self._combo_dev)
 
-        self._btn_audio = BAPushButton("停止音频" if self._audio.ok else "启动音频")
+        self._btn_audio = BAPushButton("停止音频" if self._audio.ok else "启动音频",
+                                         icon="stop" if self._audio.ok else "play")
         self._btn_audio.clicked.connect(self._on_audio_button)
         bar.addWidget(self._btn_audio)
 
@@ -920,7 +923,7 @@ class SynthLab(Plugin):
         btn_panic.clicked.connect(self._on_panic)
         bar.addWidget(btn_panic)
 
-        btn_reset = BAPushButton("恢复默认")
+        btn_reset = BAPushButton("恢复默认", icon="restart")
         btn_reset.clicked.connect(self._on_reset_all)
         bar.addWidget(btn_reset)
 
@@ -1130,12 +1133,14 @@ class SynthLab(Plugin):
                 self._audio.stop()
                 self._keep_audio = False        # 手动关了，回到按需模式
                 self._btn_audio.setText("启动音频")
+                self._btn_audio.set_icon("play")
             else:
                 dev = self._combo_dev.currentData()
                 self.config["device"] = dev
                 ok = self._audio.start(device=dev)
                 self._keep_audio = ok            # 手动开的常驻，不参与空闲释放
                 self._btn_audio.setText("停止音频" if ok else "启动音频")
+                self._btn_audio.set_icon("stop" if ok else "play")
                 if not ok:
                     self._lbl_audio.setText(
                         f"音频启动失败：{self._audio.info['last_error']}")

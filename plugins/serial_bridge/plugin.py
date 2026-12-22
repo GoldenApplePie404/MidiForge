@@ -394,7 +394,7 @@ class SerialBridge(Plugin):
         self._combo_port.setMinimumWidth(170)
         bar.addWidget(self._combo_port)
 
-        self._btn_refresh = make_button("刷新", "white")
+        self._btn_refresh = make_button("刷新", "white", icon="refresh")
         self._btn_refresh.setToolTip("重新枚举串口（热插拔后手动刷新）")
         self._btn_refresh.clicked.connect(self._refresh_ports)
         bar.addWidget(self._btn_refresh)
@@ -437,7 +437,7 @@ class SerialBridge(Plugin):
 
         bar.addStretch(1)
 
-        self._btn_connect = make_button("连接", "primary")
+        self._btn_connect = make_button("连接", "primary", icon="link")
         self._btn_connect.clicked.connect(self._on_connect)
         bar.addWidget(self._btn_connect)
         root.addLayout(bar)
@@ -508,7 +508,7 @@ class SerialBridge(Plugin):
         v.addWidget(lbl_in)
         self._tbl_in = self._make_map_table(inbound=True)
         v.addWidget(self._tbl_in)
-        btn_in = make_button("＋ 添加入向映射", "white")
+        btn_in = make_button("＋ 添加入向映射", "white", icon="add")
         btn_in.clicked.connect(lambda: self._map_add_row(self._tbl_in, True))
         v.addWidget(btn_in)
 
@@ -520,7 +520,7 @@ class SerialBridge(Plugin):
         v.addWidget(lbl_out)
         self._tbl_out = self._make_map_table(inbound=False)
         v.addWidget(self._tbl_out)
-        btn_out = make_button("＋ 添加出向映射", "white")
+        btn_out = make_button("＋ 添加出向映射", "white", icon="add")
         btn_out.clicked.connect(lambda: self._map_add_row(self._tbl_out, False))
         v.addWidget(btn_out)
 
@@ -589,7 +589,7 @@ class SerialBridge(Plugin):
             table.setCellWidget(r, 3, _combo([("模拟", "analog"), ("数字", "digital")],
                                              cfg.get("target", "analog")))
             table.setCellWidget(r, 4, _spin(0, 15, cfg.get("port", 0)))
-        btn = make_button("删", "white")
+        btn = make_button("删", "white", icon="trash")
         btn.setToolTip("删除此映射行")
         btn.clicked.connect(lambda _, tb=table, b=btn: self._map_del_row(tb, b))
         table.setCellWidget(r, 5, btn)

@@ -28,7 +28,7 @@ class SendPanel(BAPanel):
         self.type_combo.addItems(list(_TYPE_DEFS.keys()))
         self.param1_spin = QSpinBox()
         self.param2_spin = QSpinBox()
-        self.send_btn = make_button("发送", "primary")
+        self.send_btn = make_button("发送", "primary", icon="send")
         self.send_btn.clicked.connect(self._do_send)
 
         layout = QHBoxLayout(self)

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="play_cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A2EFFF"/><stop offset="1" stop-color="#36B7ED"/></linearGradient></defs>
+  <path d="M16 11 L54 32 L16 53 Z" fill="#FFFFFF" stroke="#466397" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M25 21 L43 32 L25 43 Z" fill="url(#play_cyan)"/>
+  <path d="M21 17 L30 22" fill="none" stroke="#A5BFCC" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+</svg>
