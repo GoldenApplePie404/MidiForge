@@ -4,7 +4,7 @@ import time
 import traceback
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QApplication
 
 import api
@@ -67,6 +67,77 @@ def _setup_frozen_runtime() -> None:
     threading.excepthook = _thread_excepthook
 
 
+def _smoke_json_path() -> str | None:
+    """诊断开关：命令行带 --smoke-json <路径> 时写自检结果并自动退出。"""
+    argv = sys.argv
+    if "--smoke-json" in argv:
+        idx = argv.index("--smoke-json")
+        if idx + 1 < len(argv):
+            return argv[idx + 1]
+    return None
+
+
+def _smoke_report(win) -> dict:
+    """收集插件加载状态与关键依赖/资源探针，供打包后冒烟验证。"""
+    import importlib
+
+    from PyQt6.QtWidgets import QLabel
+
+    from ui.resources import BA_ASSETS_DIR
+
+    plugins = []
+    for item in win.plugin_host.items:
+        name = item["name"]
+        widget = win.plugin_tabs._name_widget.get(name)
+        text = widget.text() if isinstance(widget, QLabel) else ""
+        error = item.get("error") or (text if "加载失败" in text else None)
+        plugins.append({
+            "name": name,
+            "enabled": bool(item.get("enabled")),
+            "error": error,
+            "widget": type(widget).__name__ if widget is not None else None,
+            "panel_ok": bool(item.get("enabled")) and error is None
+                        and win.plugin_tabs.indexOf(widget) >= 0,
+        })
+
+    probes = {}
+    for mod in ("mido", "rtmidi", "keyboard", "pygame", "numpy", "sounddevice",
+                "serial", "serial.tools.list_ports",
+                "PyQt6.QtWebEngineWidgets"):
+        try:
+            importlib.import_module(mod)
+            probes[mod] = "ok"
+        except Exception as exc:
+            probes[mod] = f"{type(exc).__name__}: {exc}"
+    try:
+        probes["midi_inputs"] = win.app.engine.list_inputs()
+        probes["midi_outputs"] = win.app.engine.list_outputs()
+    except Exception as exc:
+        probes["midi_ports"] = f"{type(exc).__name__}: {exc}"
+
+    return {
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "executable": sys.executable,
+        "app_root": str(APP_ROOT),
+        "title_logo": (BA_ASSETS_DIR / "midiforge-title.png").exists(),
+        "icons": len(list((BA_ASSETS_DIR / "icons").glob("*.svg"))),
+        "plugins": plugins,
+        "probes": probes,
+    }
+
+
+def _write_smoke_report(win, out_path: str) -> None:
+    import json
+
+    try:
+        data = _smoke_report(win)
+    except Exception as exc:
+        data = {"error": f"{type(exc).__name__}: {exc}"}
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def main() -> int:
     _setup_frozen_runtime()
     create_binding_config_path(BINDINGS_PATH)
@@ -77,6 +148,14 @@ def main() -> int:
     qapp.setStyleSheet(QSS.GLOBAL_QSS)
     win = MainWindow(app=app, plugins_dirs=[str(p) for p in PLUGIN_DIRS])
     win.show()
+    smoke_out = _smoke_json_path()
+    if smoke_out:
+        # 等插件面板与 WebEngine 初始化完成后写自检结果并退出（打包冒烟专用）
+        def _finish_smoke() -> None:
+            _write_smoke_report(win, smoke_out)
+            qapp.quit()
+
+        QTimer.singleShot(3000, _finish_smoke)
     return qapp.exec()
 
 
