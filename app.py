@@ -8,10 +8,21 @@ import api
 from ui import style_qss as QSS
 from ui.main_window import MainWindow
 
-BINDINGS_PATH = Path(__file__).parent / "config" / "bindings.json"
+def _app_root() -> Path:
+    """应用根目录：冻结（PyInstaller）时取 exe 所在目录，源码运行时取仓库根。
+
+    打包后 config/、plugins/、examples/ 与 exe 同级分发，保证可写、可增删插件。
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+APP_ROOT = _app_root()
+BINDINGS_PATH = APP_ROOT / "config" / "bindings.json"
 PLUGIN_DIRS = [
-    Path(__file__).parent / "plugins",
-    Path(__file__).parent / "examples",  # 内置示例插件
+    APP_ROOT / "plugins",
+    APP_ROOT / "examples",  # 内置示例插件
 ]
 
 
