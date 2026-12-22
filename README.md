@@ -78,6 +78,8 @@ python -m venv .venv
 
 可选参数：`--skip-build` 复用已构建的 exe 仅重组外部目录与配置；`--no-smoke` 跳过自检；`--no-zip` 不生成压缩包。
 
+应用图标由 `scripts/make_icon.py` 生成 7 个尺寸写入 `ui/assets/ba/midiforge.ico`（exe 与窗口共用）；需要换图时改脚本重跑后重新构建即可。
+
 ### 产物
 
 | 路径 | 说明 |
@@ -513,6 +515,7 @@ midi/
 ├── requirements-dev.txt          # 开发依赖（含 pytest + pytest-qt）
 ├── requirements-build.txt        # 打包期依赖（pyinstaller）
 ├── scripts/build_exe.py          # 一键构建便携包（exe + 外部目录 + zip）
+├── scripts/make_icon.py          # 生成多尺寸应用图标 midiforge.ico
 ├── fl.json                       # 作者的 FL Studio 键位绑定（定制配置，见下）
 │
 ├── midi/                         # MIDI 底层
