@@ -85,7 +85,15 @@ def repolish(widget: QWidget) -> None:
 
 
 class _BAClickOverlay(QWidget):
-    """按钮点击扩散波：透明子级，从点击点向外扩散青蓝光环并淡出。"""
+    """按钮点击扩散波：透明子级，按时间线叠加 BA 四层反馈并淡出。
+
+    1) 中心白芯闪点 + 青蓝/白色径向蓝盘柔光（前段淡入淡出）；
+    2) 白色/青色双断环反向旋转扩散；
+    3) 小三角碎片自点击点向外飞散、旋转并淡出。
+    离屏环境不创建（由 _BAClickFilter 判定），总时长 1050ms。
+    """
+
+    DURATION_MS = 1050
 
     def __init__(self, button: QPushButton):
         super().__init__(button)
@@ -95,16 +103,35 @@ class _BAClickOverlay(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._t = 0.0
         self._origin = QPointF(button.width() / 2.0, button.height() / 2.0)
+        self._max_r = 80.0
+        self._particles: list[tuple[float, float, float, float, int]] = []
         # 圆角按钮（如弹窗关闭叉）按半径裁剪，普通按钮按 6px 圆角裁剪
         self._clip_radius = (min(button.width(), button.height()) / 2.0
                              if button.isFlat() else 6.0)
-        # 青蓝/黄底按钮上用白色高光，浅底按钮上用青蓝扩散，保证对比度
-        self._rgb = (255, 255, 255) if button.property("ba") in ("primary", "accent") else (114, 218, 255)
+        variant = str(button.property("ba") or "pale")
+        if variant == "primary":
+            # 青蓝底：白盘 + 白/青双环 + 白/浅蓝/黄/藏青碎片
+            self._core_rgb = (255, 255, 255)
+            self._ring_outer = (255, 255, 255)
+            self._ring_inner = (54, 183, 237)
+            self._particle_colors = ((255, 255, 255), (234, 244, 255), (255, 211, 64), (45, 76, 114))
+        elif variant == "accent":
+            # 黄底：白盘 + 白/青双环 + 白/浅蓝/青/藏青碎片
+            self._core_rgb = (255, 255, 255)
+            self._ring_outer = (255, 255, 255)
+            self._ring_inner = (54, 183, 237)
+            self._particle_colors = ((255, 255, 255), (234, 244, 255), (54, 183, 237), (45, 76, 114))
+        else:
+            # 浅底/白底：青蓝盘 + 青/深蓝双环 + 青/深蓝/黄/藏青碎片
+            self._core_rgb = (114, 218, 255)
+            self._ring_outer = (114, 218, 255)
+            self._ring_inner = (54, 183, 237)
+            self._particle_colors = ((54, 183, 237), (114, 218, 255), (255, 211, 64), (45, 76, 114))
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(300)
+        self._anim.setDuration(self.DURATION_MS)
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.setEasingCurve(QEasingCurve.Type.Linear)
         self._anim.valueChanged.connect(self._on_value)
         self._anim.finished.connect(self._on_finished)
 
@@ -114,6 +141,19 @@ class _BAClickOverlay(QWidget):
             return
         self._origin = QPointF(pos)
         self.setGeometry(parent.rect())
+        w, h = float(parent.width()), float(parent.height())
+        ox, oy = self._origin.x(), self._origin.y()
+        self._max_r = math.hypot(max(ox, w - ox), max(oy, h - oy)) * 0.9 + 6.0
+        # 四枚三角碎片：方向按点击点确定性扰动，距离随点击位置微调
+        base = (ox * 0.37 + oy * 0.61) % 1.0
+        particles = []
+        for i in range(4):
+            ang = i * math.pi / 2.0 + 0.62 + 0.18 * math.sin(base * math.tau + i * 1.9)
+            dist = max(18.0, min(54.0, self._max_r * (0.30 + 0.075 * i)))
+            size = (5.6, 4.4, 6.2, 4.0)[i]
+            spin = (3.2, -2.6, 2.4, -3.4)[i]
+            particles.append((ang, dist, size, spin, i))
+        self._particles = particles
         self._anim.stop()
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
@@ -133,6 +173,15 @@ class _BAClickOverlay(QWidget):
         self.hide()
         self.deleteLater()
 
+    @staticmethod
+    def _clamp01(value: float) -> float:
+        return max(0.0, min(1.0, float(value)))
+
+    @staticmethod
+    def _ease_out(value: float) -> float:
+        v = max(0.0, min(1.0, float(value)))
+        return 1.0 - (1.0 - v) ** 3
+
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -147,30 +196,101 @@ class _BAClickOverlay(QWidget):
             clip.addRoundedRect(QRectF(self.rect()), self._clip_radius, self._clip_radius)
         p.setClipPath(clip)
 
-        t = max(0.0, min(1.0, self._t))
+        t = self._clamp01(self._t)
         w, h = float(self.width()), float(self.height())
         ox, oy = self._origin.x(), self._origin.y()
-        max_r = math.hypot(max(ox, w - ox), max(oy, h - oy)) * 0.9 + 6.0
-        radius = max(5.0, max_r * (0.10 + 0.90 * t))
-        alpha = int((160 if self._rgb == (255, 255, 255) else 140) * (1.0 - t) ** 1.4)
-        r, g, b = self._rgb
+        origin = QPointF(ox, oy)
+        max_r = self._max_r
 
-        # 径向柔光
-        grad = QRadialGradient(self._origin, radius)
-        grad.setColorAt(0.0, QColor(r, g, b, max(0, min(255, alpha))))
-        grad.setColorAt(0.72, QColor(r, g, b, max(0, int(alpha * 0.5))))
-        grad.setColorAt(1.0, QColor(r, g, b, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(grad)
-        p.drawEllipse(self._origin, radius, radius)
+        # ---- 0) 中心白芯闪点（前 160ms 快速收束）----
+        if t < 0.16:
+            k = t / 0.16
+            core_alpha = int(215 * (1.0 - k) ** 1.6)
+            if core_alpha > 0:
+                core_r = 3.5 + 9.0 * self._ease_out(k)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QColor(255, 255, 255, core_alpha))
+                p.drawEllipse(origin, core_r, core_r)
 
-        # 外圈光环
-        ring_alpha = int(185 * (1.0 - t))
-        if ring_alpha > 0:
-            ring_r = max(3.0, max_r * (0.05 + 0.87 * t))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(r, g, b, ring_alpha), 1.6))
-            p.drawEllipse(self._origin, ring_r, ring_r)
+        # ---- 1) 径向蓝盘柔光：前 500ms 淡入、保持、淡出 ----
+        if t < 0.56:
+            grow = self._ease_out(min(1.0, t / 0.30))
+            radius = max(6.0, max_r * (0.16 + 0.30 * grow))
+            fade_in = self._clamp01(t / 0.07)
+            fade_out = 1.0 - self._clamp01((t - 0.20) / 0.34)
+            env = fade_in * (fade_out ** 1.2)
+            if env > 0.01:
+                base_alpha = 160 if self._core_rgb == (255, 255, 255) else 145
+                alpha = max(0, min(255, int(base_alpha * env)))
+                r, g, b = self._core_rgb
+                grad = QRadialGradient(origin, radius)
+                grad.setColorAt(0.0, QColor(r, g, b, alpha))
+                grad.setColorAt(0.62, QColor(r, g, b, max(0, int(alpha * 0.55))))
+                grad.setColorAt(1.0, QColor(r, g, b, 0))
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(grad)
+                p.drawEllipse(origin, radius, radius)
+
+        # ---- 2) 双断环：旋转扩散并收尾淡出 ----
+        if t >= 0.04:
+            tr = self._clamp01((t - 0.04) / 0.96)
+            ease = self._ease_out(tr)
+            r_out = max(7.0, max_r * (0.10 + 0.86 * ease))
+            fade = ((1.0 - tr) ** 1.35) * self._clamp01((t - 0.04) / 0.08)
+            if fade > 0.01:
+                outer_alpha = max(0, min(255, int(190 * fade)))
+                inner_alpha = max(0, min(255, int(155 * fade)))
+                rot = t * 260.0
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                # 外环：两段 105° 圆弧，顺时间方向旋转
+                if outer_alpha > 0:
+                    r, g, b = self._ring_outer
+                    pen = QPen(QColor(r, g, b, outer_alpha))
+                    pen.setWidthF(2.2)
+                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    p.setPen(pen)
+                    rect = QRectF(ox - r_out, oy - r_out, r_out * 2.0, r_out * 2.0)
+                    for start_deg in (rot, rot + 180.0):
+                        p.drawArc(rect, int(start_deg * 16), int(105 * 16))
+                # 内环：稍小、反向旋转、弧更短
+                if inner_alpha > 0:
+                    r_in = r_out * 0.80
+                    r, g, b = self._ring_inner
+                    pen = QPen(QColor(r, g, b, inner_alpha))
+                    pen.setWidthF(1.8)
+                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    p.setPen(pen)
+                    rect_in = QRectF(ox - r_in, oy - r_in, r_in * 2.0, r_in * 2.0)
+                    for start_deg in (-rot * 1.25 + 35.0, -rot * 1.25 + 215.0):
+                        p.drawArc(rect_in, int(start_deg * 16), int(72 * 16))
+
+        # ---- 3) 小三角碎片：自点击点飞散、自转、淡出 ----
+        if t >= 0.03 and self._particles:
+            pt = self._clamp01((t - 0.03) / 0.76)
+            if pt < 1.0:
+                travel = self._ease_out(pt)
+                alpha_env = (1.0 - pt ** 1.6) * self._clamp01((t - 0.03) / 0.06)
+                scale = 1.0 - 0.42 * pt
+                p.setPen(Qt.PenStyle.NoPen)
+                for ang, dist, size, spin, ci in self._particles:
+                    px = ox + math.cos(ang) * (5.0 + dist * travel)
+                    py = oy + math.sin(ang) * (5.0 + dist * travel)
+                    alpha = max(0, min(255, int(235 * alpha_env)))
+                    if alpha <= 2:
+                        continue
+                    r, g, b = self._particle_colors[ci % len(self._particle_colors)]
+                    s = max(1.6, size * scale)
+                    p.save()
+                    p.translate(px, py)
+                    p.rotate(math.degrees(ang) + math.degrees(spin * pt))
+                    p.setBrush(QColor(r, g, b, alpha))
+                    tri = QPainterPath()
+                    tri.moveTo(s * 1.15, 0.0)
+                    tri.lineTo(-s * 0.78, -s * 0.72)
+                    tri.lineTo(-s * 0.78, s * 0.72)
+                    tri.closeSubpath()
+                    p.drawPath(tri)
+                    p.restore()
 
 
 class _BAClickFilter(QObject):
