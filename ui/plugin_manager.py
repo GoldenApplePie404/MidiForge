@@ -1,9 +1,10 @@
 """插件管理对话框：列出全部插件，每行一个启用开关，改动即时生效。"""
 
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QDialog, QHBoxLayout, QMessageBox,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QAbstractItemView, QCheckBox, QMessageBox, QTableWidget, QTableWidgetItem,
 )
+
+from ui.ba_theme import BADialog, make_button
 
 _STATUS_TEXT = {
     "stable": "稳定",
@@ -12,7 +13,7 @@ _STATUS_TEXT = {
 }
 
 
-class PluginManagerDialog(QDialog):
+class PluginManagerDialog(BADialog):
     """插件列表 + 启用开关。
 
     host: PluginHost；app: 宿主 app（传给 set_enabled）；
@@ -20,9 +21,8 @@ class PluginManagerDialog(QDialog):
     """
 
     def __init__(self, host, app, on_changed, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("插件管理")
-        self.setMinimumSize(520, 320)
+        super().__init__("插件管理", parent, min_width=560)
+        self.resize(660, 420)
         self._host = host
         self._app = app
         self._on_changed = on_changed
@@ -39,15 +39,12 @@ class PluginManagerDialog(QDialog):
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)
 
-        btn_close = QPushButton("关闭")
+        btn_close = make_button("关闭", "white")
         btn_close.clicked.connect(self.accept)
-        btn_row = QHBoxLayout()
-        btn_row.addStretch(1)
-        btn_row.addWidget(btn_close)
 
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.table, 1)
-        layout.addLayout(btn_row)
+        self.body_layout.addWidget(self.table, 1)
+        self.footer_layout.addStretch(1)
+        self.footer_layout.addWidget(btn_close)
 
     def _fill_row(self, row: int, item: dict) -> None:
         err = item.get("error")
