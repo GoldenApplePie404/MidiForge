@@ -89,10 +89,8 @@ class RecorderPlugin(Plugin):
         # ---- 工具栏 ----
         bar = QHBoxLayout()
 
-        # 录制按钮：空闲态白底 + 暗红字（仅文字/描边表达错误语义），录制中切黄底强调
-        self._btn_record = make_button("录制", "white")
-        self._btn_record.setStyleSheet(
-            f"color: {QSS.ERROR}; border: 1px solid {QSS.ERROR};")
+        # 录制按钮：空闲态白底 + 暗红字描边（danger），录制中切黄底强调（accent）
+        self._btn_record = make_button("录制", "danger")
         self._btn_record.clicked.connect(self._toggle_record)
         bar.addWidget(self._btn_record)
 
@@ -174,8 +172,7 @@ class RecorderPlugin(Plugin):
         self._recording = True
         self._timer.start()
         self._btn_record.setText("停止")
-        # 录制中：黄底强调 + 藏青字（BA 四色规则），交回全局样式控制
-        self._btn_record.setStyleSheet("")
+        # 录制中：黄底强调 + 藏青字（BA 四色规则）
         set_button_variant(self._btn_record, "accent")
         self._update_buttons()
         self.log.info("开始录制 MIDI")
@@ -184,9 +181,7 @@ class RecorderPlugin(Plugin):
         self._recording = False
         self._timer.stop()
         self._btn_record.setText("录制")
-        set_button_variant(self._btn_record, "white")
-        self._btn_record.setStyleSheet(
-            f"color: {QSS.ERROR}; border: 1px solid {QSS.ERROR};")
+        set_button_variant(self._btn_record, "danger")
         self._update_buttons()
         self.log.info("录制停止，共 %d 条消息，时长 %s",
                       len(self._events), _fmt(self._current_duration()))

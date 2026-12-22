@@ -32,7 +32,7 @@ import mido
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
-from ui.ba_theme import BAPanel, BASectionTitle, set_button_variant
+from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton, set_button_variant
 
 
 # ============================================================
@@ -810,26 +810,26 @@ class PracticePlugin(Plugin):
 
         ctrl.addStretch()
 
-        self._btn_import = QPushButton("导入 MIDI")
+        self._btn_import = BAPushButton("导入 MIDI")
         self._btn_import.setMinimumHeight(28)
         set_button_variant(self._btn_import, "white")
         self._btn_import.clicked.connect(self._on_import_midi)
         ctrl.addWidget(self._btn_import)
 
-        self._btn_start = QPushButton("开始")
+        self._btn_start = BAPushButton("开始")
         self._btn_start.setMinimumHeight(28)
         set_button_variant(self._btn_start, "primary")
         self._btn_start.clicked.connect(self._on_start)
         ctrl.addWidget(self._btn_start)
 
-        self._btn_pause = QPushButton("暂停")
+        self._btn_pause = BAPushButton("暂停")
         self._btn_pause.setMinimumHeight(28)
         set_button_variant(self._btn_pause, "pale")
         self._btn_pause.setEnabled(False)
         self._btn_pause.clicked.connect(self._on_pause)
         ctrl.addWidget(self._btn_pause)
 
-        self._btn_reset = QPushButton("重置")
+        self._btn_reset = BAPushButton("重置")
         self._btn_reset.setMinimumHeight(28)
         set_button_variant(self._btn_reset, "white")
         self._btn_reset.clicked.connect(self._on_reset)

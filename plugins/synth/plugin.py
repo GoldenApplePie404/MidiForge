@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import (
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
-from ui.ba_theme import BAPanel, BASectionTitle
+from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton
 
 _HERE = Path(__file__).parent
 if str(_HERE) not in sys.path:
@@ -898,7 +898,7 @@ class SynthLab(Plugin):
         self._combo_dev.setCurrentIndex(pos if pos >= 0 else 0)
         bar.addWidget(self._combo_dev)
 
-        self._btn_audio = QPushButton("停止音频" if self._audio.ok else "启动音频")
+        self._btn_audio = BAPushButton("停止音频" if self._audio.ok else "启动音频")
         self._btn_audio.clicked.connect(self._on_audio_button)
         bar.addWidget(self._btn_audio)
 
@@ -915,12 +915,12 @@ class SynthLab(Plugin):
 
         bar.addStretch(1)
 
-        btn_panic = QPushButton("Panic")
+        btn_panic = BAPushButton("Panic", variant="danger")
         btn_panic.setToolTip("立刻释放所有声部")
         btn_panic.clicked.connect(self._on_panic)
         bar.addWidget(btn_panic)
 
-        btn_reset = QPushButton("恢复默认")
+        btn_reset = BAPushButton("恢复默认")
         btn_reset.clicked.connect(self._on_reset_all)
         bar.addWidget(btn_reset)
 
@@ -949,7 +949,7 @@ class SynthLab(Plugin):
             lambda pos, s=spec, w=knob: self._knob_menu(s, w, pos))
         v.addWidget(knob, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        btn = QPushButton("L")
+        btn = BAPushButton("L", angle=0.0)
         btn.setFixedSize(_Knob.W, 16)
         btn.setCheckable(True)
         btn.setToolTip(f"学习：点击后再推一下要绑定到「{spec['label']}」的推杆/旋钮")

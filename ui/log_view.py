@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QHeaderView,
 
 from midi.parser import ParsedMessage
 from ui import style_qss as QSS
-from ui.ba_theme import BAPanel, BASectionTitle, set_button_variant
+from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton, set_button_variant
 
 # 消息类型中文名（用于下拉和日志）
 _TYPE_LABELS = {
@@ -63,7 +63,7 @@ class LogView(BAPanel):
         self._channel_combo.setMinimumWidth(70)
         self._channel_combo.currentIndexChanged.connect(self._on_filter_changed)
 
-        self.clear_btn = QPushButton("清空")
+        self.clear_btn = BAPushButton("清空")
         set_button_variant(self.clear_btn, "white")
 
         bar.addWidget(self._title)

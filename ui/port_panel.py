@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton
 
 from midi.virtual_port import detect_virtual_out_port, setup_guide
 from ui import style_qss as QSS
-from ui.ba_theme import BAPanel, set_button_variant
+from ui.ba_theme import BAPanel, BAPushButton, set_button_variant
 
 
 class PortPanel(BAPanel):
@@ -15,7 +15,7 @@ class PortPanel(BAPanel):
         self.output_combo = QComboBox()
         self.virtual_label = QLabel("虚拟端口: 未检测")
         self.virtual_label.setObjectName("virtualStatus")
-        self.refresh_btn = QPushButton("刷新设备")
+        self.refresh_btn = BAPushButton("刷新设备")
         self.refresh_btn.clicked.connect(self.refresh)
         self._build()
         self.refresh()
