@@ -18,7 +18,10 @@ from PyQt6.QtCore import (
     QEasingCurve,
     QEvent,
     QObject,
+    QParallelAnimationGroup,
+    QPoint,
     QPointF,
+    QPropertyAnimation,
     QRectF,
     QSize,
     Qt,
@@ -653,6 +656,44 @@ class BADialog(QDialog):
         root.addWidget(self.body, 1)
         root.addWidget(self.footer)
         self.header.close_clicked.connect(self.reject)
+        self._intro_done = False
+        self._intro_group = None
+        self._intro_end_pos = None
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._intro_done:
+            return
+        self._intro_done = True
+        if not animations_enabled() or self.parentWidget() is None:
+            return
+        end_pos = self.pos()
+        self._intro_end_pos = end_pos
+        self.setWindowOpacity(0.0)
+        self.move(end_pos + QPoint(0, 10))
+
+        group = QParallelAnimationGroup(self)
+        fade = QPropertyAnimation(self, b"windowOpacity", group)
+        fade.setDuration(170)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+        fade.setEasingCurve(QEasingCurve.Type.OutCubic)
+        slide = QPropertyAnimation(self, b"pos", group)
+        slide.setDuration(170)
+        slide.setStartValue(end_pos + QPoint(0, 10))
+        slide.setEndValue(end_pos)
+        slide.setEasingCurve(QEasingCurve.Type.OutCubic)
+        group.addAnimation(fade)
+        group.addAnimation(slide)
+        group.finished.connect(self._finish_intro)
+        self._intro_group = group
+        group.start()
+
+    def _finish_intro(self) -> None:
+        self.setWindowOpacity(1.0)
+        if self._intro_end_pos is not None and not self.isMaximized():
+            self.move(self._intro_end_pos)
+        self._intro_group = None
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
