@@ -80,6 +80,20 @@ def copy_external(root: Path) -> None:
         shutil.copytree(src, dst, ignore=_ignore_external)
 
 
+def write_default_config(root: Path) -> None:
+    """写入发版默认配置：仅空绑定模板；不带 plugins.json / audio.json / fl.json。
+
+    plugins.json 缺失时宿主默认启用全部插件（8 个内置 + examples 示例插件）。
+    """
+    cfg = root / "config"
+    cfg.mkdir(parents=True, exist_ok=True)
+    for stale in ("plugins.json", "audio.json"):
+        f = cfg / stale
+        if f.exists():
+            os.remove(f)
+    (cfg / "bindings.json").write_text(EMPTY_BINDINGS, encoding="utf-8")
+
+
 def run_pyinstaller() -> None:
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "MidiForge.spec"]
     print("[build] " + " ".join(cmd))
@@ -116,6 +130,7 @@ def main() -> int:
         raise SystemExit(f"[error] 未找到 {EXE_PATH}，请先完整构建")
 
     copy_external(APP_DIR)
+    write_default_config(APP_DIR)
 
     files, size = dir_stats(APP_DIR)
     print(f"[ok] 组装完成: {APP_DIR} ({files} 个文件, {size / 1048576:.1f} MB, "
