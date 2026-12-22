@@ -310,6 +310,7 @@ class BABackground(QWidget):
                 QPointF(w * 0.30 + offset, 0), QPointF(w * 0.44 + offset, 0),
                 QPointF(w * 0.08 + offset, h), QPointF(-w * 0.06 + offset, h),
             ]))
+            self._draw_ambient(p, w, h)
 
         # 角落几何装饰
         p.setBrush(QColor(255, 255, 255, 58))
@@ -320,6 +321,60 @@ class BABackground(QWidget):
         p.drawPolygon(QPolygonF([
             QPointF(w, h), QPointF(w - min(320.0, w * 0.34), h), QPointF(w, h - min(230.0, h * 0.4)),
         ]))
+
+    def _draw_ambient(self, p: QPainter, w: float, h: float) -> None:
+        """环境动效：缓慢掠过的斜向高光带 + 轻微上浮的淡色几何碎片。
+
+        只由现有 60ms 定时器驱动，不新增控件或定时器；离屏模式下不会执行。
+        """
+        elapsed = time.monotonic() - self._start
+        # 1) 约 7.5 秒从左到右掠过一次的斜向高光带
+        sweep = (elapsed % 7.5) / 7.5
+        band_x = -0.28 * w + sweep * 1.56 * w
+        band_w = max(70.0, w * 0.075)
+        skew = h * 0.42
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(255, 255, 255, 44))
+        p.drawPolygon(QPolygonF([
+            QPointF(band_x, 0), QPointF(band_x + band_w, 0),
+            QPointF(band_x + band_w - skew, h), QPointF(band_x - skew, h),
+        ]))
+        p.setBrush(QColor(114, 218, 255, 26))
+        p.drawPolygon(QPolygonF([
+            QPointF(band_x + band_w * 0.55, 0), QPointF(band_x + band_w * 0.85, 0),
+            QPointF(band_x + band_w * 0.85 - skew, h), QPointF(band_x + band_w * 0.55 - skew, h),
+        ]))
+
+        # 2) 5 个缓慢上浮的几何碎片：三角 / 菱形交替，进出时淡入淡出
+        shapes = (
+            (0.12, 0.20, 13.0, 18.0, 0),
+            (0.84, 0.30, 17.0, 23.0, 1),
+            (0.26, 0.78, 15.0, 26.0, 1),
+            (0.72, 0.84, 11.0, 21.0, 0),
+            (0.48, 0.12, 9.0, 29.0, 0),
+        )
+        for fx, fy, size, period, kind in shapes:
+            prog = ((elapsed / period) + fy) % 1.0
+            fade = math.sin(prog * math.pi)
+            if fade <= 0.02:
+                continue
+            cy = h * (1.05 - prog * 1.1)
+            cx = w * fx + math.sin((elapsed / period + fx * 5.0) * math.tau) * 16.0
+            grow = 0.75 + 0.25 * math.sin((prog + fx) * math.pi)
+            s = size * grow
+            alpha = int(48 * fade)
+            if kind == 0:
+                p.setBrush(QColor(255, 255, 255, alpha))
+                p.drawPolygon(QPolygonF([
+                    QPointF(cx, cy - s * 0.6), QPointF(cx + s * 0.6, cy + s * 0.45),
+                    QPointF(cx - s * 0.55, cy + s * 0.5),
+                ]))
+            else:
+                p.setBrush(QColor(114, 218, 255, min(255, alpha + 12)))
+                p.drawPolygon(QPolygonF([
+                    QPointF(cx, cy - s * 0.65), QPointF(cx + s * 0.5, cy),
+                    QPointF(cx, cy + s * 0.65), QPointF(cx - s * 0.5, cy),
+                ]))
 
 
 class BASectionTitle(QLabel):
