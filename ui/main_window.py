@@ -6,6 +6,7 @@ import api
 from core.bindings import Binding, BindingSource
 from core.plugin_loader import PluginHost
 from midi.parser import MIDO_TYPE_MAP, ParsedMessage
+from ui.ba_theme import BABackground, BATopBar
 from ui.bindings_view import BindingsView, BindingEditDialog
 from ui.channel_matrix import ChannelMatrix
 from ui.log_view import LogView
@@ -35,10 +36,14 @@ class MainWindow(QMainWindow):
         self.resize(1080, 720)
         self.app = app
 
-        central = QWidget()
+        central = BABackground()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(6, 6, 6, 6)
+        root.setContentsMargins(12, 10, 12, 10)
+        root.setSpacing(8)
+
+        self.top_bar = BATopBar(parent=central)
+        root.addWidget(self.top_bar)
 
         self.port_panel = PortPanel(app.engine)
 
