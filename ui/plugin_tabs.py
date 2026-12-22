@@ -21,6 +21,7 @@ class PluginTabs(QTabWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setDocumentMode(True)
         self._name_widget: dict = {}   # name → 当前 tab 上的 widget
         self._enabled: dict = {}       # name → 当前启用态（右键菜单文案用）
         tb = self.tabBar()

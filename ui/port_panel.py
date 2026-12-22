@@ -4,12 +4,12 @@ from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton
 
 from midi.virtual_port import detect_virtual_out_port, setup_guide
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, set_button_variant
 
 
-class PortPanel(QFrame):
+class PortPanel(BAPanel):
     def __init__(self, engine, parent=None):
         super().__init__(parent)
-        self.setObjectName("panel")
         self.engine = engine
         self.input_combo = QComboBox()
         self.output_combo = QComboBox()
@@ -22,13 +22,15 @@ class PortPanel(QFrame):
 
     def _build(self) -> None:
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setContentsMargins(16, 8, 14, 10)
+        layout.setSpacing(8)
         layout.addWidget(QLabel("输入设备"))
         layout.addWidget(self.input_combo, 3)
         layout.addWidget(QLabel("输出设备"))
         layout.addWidget(self.output_combo, 3)
         self.virtual_label.setStyleSheet(f"color: {QSS.MUTED};")
         layout.addWidget(self.virtual_label, 2)
+        set_button_variant(self.refresh_btn, "white")
         layout.addWidget(self.refresh_btn)
 
     def refresh(self) -> None:
@@ -43,7 +45,7 @@ class PortPanel(QFrame):
         virtual = detect_virtual_out_port(outputs, inputs)
         if virtual:
             self.virtual_label.setText(f"虚拟端口: {virtual}")
-            self.virtual_label.setStyleSheet(f"color: {QSS.PRIMARY};")
+            self.virtual_label.setStyleSheet(f"color: {QSS.NAVY}; font-weight: 700;")
         else:
             self.virtual_label.setText(setup_guide())
             self.virtual_label.setStyleSheet(f"color: {QSS.ERROR};")
