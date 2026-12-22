@@ -22,3 +22,7 @@ debug.log
 .superpowers/
 plugins/sysex_editor/data/
 plugins/synth/config.json
+
+# 打包产物
+build/
+dist/
