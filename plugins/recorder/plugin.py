@@ -15,12 +15,13 @@ if str(_APP_ROOT) not in sys.path:
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
-    QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
+    QComboBox, QFileDialog, QHBoxLayout, QLabel,
     QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, make_button, set_button_variant
 
 
 def _fmt(seconds: float) -> str:
@@ -77,23 +78,25 @@ class RecorderPlugin(Plugin):
     # ============ UI ============
 
     def create_panel(self) -> QWidget:
-        root = QWidget()
+        root = BAPanel()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(18, 12, 16, 14)
+        layout.setSpacing(8)
 
-        title = QLabel("MIDI 录制 / 回放")
-        title.setObjectName("sectionTitle")
+        title = BASectionTitle("MIDI 录制 / 回放")
         layout.addWidget(title)
 
         # ---- 工具栏 ----
         bar = QHBoxLayout()
 
-        self._btn_record = QPushButton("● 录制")
-        self._btn_record.setObjectName("recordBtn")
+        # 录制按钮：空闲态白底 + 暗红字（仅文字/描边表达错误语义），录制中切黄底强调
+        self._btn_record = make_button("录制", "white")
+        self._btn_record.setStyleSheet(
+            f"color: {QSS.ERROR}; border: 1px solid {QSS.ERROR};")
         self._btn_record.clicked.connect(self._toggle_record)
         bar.addWidget(self._btn_record)
 
-        self._btn_play = QPushButton("▶ 回放")
+        self._btn_play = make_button("回放", "primary")
         self._btn_play.clicked.connect(self._toggle_play)
         bar.addWidget(self._btn_play)
 
@@ -119,24 +122,25 @@ class RecorderPlugin(Plugin):
         self._lbl_timer.setFont(mono)
         bar.addWidget(self._lbl_timer)
 
-        btn_save = QPushButton("保存 .mid")
+        btn_save = make_button("保存 .mid", "white")
         btn_save.clicked.connect(self._on_save)
         bar.addWidget(btn_save)
 
-        btn_load = QPushButton("加载 .mid")
+        btn_load = make_button("加载 .mid", "white")
         btn_load.clicked.connect(self._on_load)
         bar.addWidget(btn_load)
 
-        btn_clear = QPushButton("清空")
+        btn_clear = make_button("清空", "white")
         btn_clear.clicked.connect(self._on_clear)
         bar.addWidget(btn_clear)
 
         layout.addLayout(bar)
 
         # ---- 消息列表 ----
-        frame = QFrame()
-        frame.setObjectName("panel")
+        frame = BAPanel(accent=False)
         row = QVBoxLayout(frame)
+        row.setContentsMargins(12, 10, 12, 12)
+        row.setSpacing(6)
 
         self._table = QTableWidget(0, 4)
         self._table.setHorizontalHeaderLabels(["时间", "类型", "Channel", "Details"])
@@ -150,13 +154,6 @@ class RecorderPlugin(Plugin):
         row.addWidget(self._table)
 
         layout.addWidget(frame, 1)
-
-        root.setStyleSheet(
-            f'QLabel#sectionTitle {{ color: {QSS.PRIMARY}; font-size: 13px; font-weight: 600; }}'
-            f'QPushButton#recordBtn {{ background-color: #D32F2F; color: white; font-weight: 600; padding: 4px 12px; }}'
-            f'QPushButton#recordBtn:checked {{ background-color: {QSS.ERROR}; }}'
-            f'QLabel {{ color: {QSS.TEXT}; }}'
-        )
 
         self._panel = root
         self._update_buttons()
@@ -176,17 +173,20 @@ class RecorderPlugin(Plugin):
         self._record_start = time.monotonic()
         self._recording = True
         self._timer.start()
-        self._btn_record.setText("■ 停止")
-        self._btn_record.setStyleSheet(
-            "QPushButton { background-color: #444; color: #FFF; font-weight: 600; padding: 4px 12px; }")
+        self._btn_record.setText("停止")
+        # 录制中：黄底强调 + 藏青字（BA 四色规则），交回全局样式控制
+        self._btn_record.setStyleSheet("")
+        set_button_variant(self._btn_record, "accent")
         self._update_buttons()
         self.log.info("开始录制 MIDI")
 
     def _stop_record(self) -> None:
         self._recording = False
         self._timer.stop()
-        self._btn_record.setText("● 录制")
-        self._btn_record.setStyleSheet("")
+        self._btn_record.setText("录制")
+        set_button_variant(self._btn_record, "white")
+        self._btn_record.setStyleSheet(
+            f"color: {QSS.ERROR}; border: 1px solid {QSS.ERROR};")
         self._update_buttons()
         self.log.info("录制停止，共 %d 条消息，时长 %s",
                       len(self._events), _fmt(self._current_duration()))
@@ -213,7 +213,7 @@ class RecorderPlugin(Plugin):
         recording = self._recording
         self._btn_play.setEnabled(not recording)
         self._btn_record.setEnabled(not playing)
-        self._btn_play.setText("■ 停止" if playing else "▶ 回放")
+        self._btn_play.setText("停止" if playing else "回放")
 
     # ============ 消息列表 ============
 
