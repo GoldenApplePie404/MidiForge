@@ -80,7 +80,7 @@ class AudioSettingsDialog(BADialog):
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color: {QSS.MUTED}; font-size: 11px;")
 
-        btn_apply = make_button("应用并重启音频", "primary")
+        btn_apply = make_button("应用并重启音频", "primary", icon="refresh")
         btn_apply.clicked.connect(self._apply)
         btn_close = make_button("关闭", "white")
         btn_close.clicked.connect(self.accept)

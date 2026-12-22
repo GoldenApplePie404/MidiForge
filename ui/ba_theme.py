@@ -58,6 +58,7 @@ from PyQt6.QtWidgets import (
 from ui import style_qss as QSS
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "ba"
+ICONS_DIR = ASSETS_DIR / "icons"
 LOGO_PATH = ASSETS_DIR / "midiforge-title.png"
 
 
@@ -402,7 +403,9 @@ class BAPushButton(QPushButton):
     # ---- 图标 ----
 
     def set_icon(self, icon) -> None:
-        """设置按钮图标：支持 QIcon 或 SVG/PNG 路径。"""
+        """设置按钮图标：支持 QIcon、SVG/PNG 路径或图标库名称（如 send）。"""
+        if isinstance(icon, str) and icon and not Path(icon).suffix:
+            icon = ICONS_DIR / f"{icon}.svg"
         self._ba_icon_src = icon
         self._ba_icon_cache.clear()
         self.updateGeometry()
@@ -946,14 +949,14 @@ class BATopBar(QWidget):
         layout.addStretch(1)
 
         # 右侧功能入口：替代原生菜单栏，使用更大斜角呼应 BA 入口卡
-        self.btn_plugins = make_button("管理插件…", "white", self, angle=30.0)
+        self.btn_plugins = make_button("管理插件…", "white", self, icon="plugin", angle=30.0)
         self.btn_plugins.setObjectName("baTopAction")
         self.btn_plugins.setAccessibleName("管理插件")
         self.btn_plugins.setToolTip("打开插件管理")
         self.btn_plugins.clicked.connect(self.plugin_manager_clicked.emit)
         layout.addWidget(self.btn_plugins, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.btn_audio = make_button("音频设置…", "white", self, angle=30.0)
+        self.btn_audio = make_button("音频设置…", "white", self, icon="settings", angle=30.0)
         self.btn_audio.setObjectName("baTopAction")
         self.btn_audio.setAccessibleName("音频设置")
         self.btn_audio.setToolTip("打开音频设置")

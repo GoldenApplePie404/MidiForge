@@ -810,26 +810,26 @@ class PracticePlugin(Plugin):
 
         ctrl.addStretch()
 
-        self._btn_import = BAPushButton("导入 MIDI")
+        self._btn_import = BAPushButton("导入 MIDI", icon="import")
         self._btn_import.setMinimumHeight(28)
         set_button_variant(self._btn_import, "white")
         self._btn_import.clicked.connect(self._on_import_midi)
         ctrl.addWidget(self._btn_import)
 
-        self._btn_start = BAPushButton("开始")
+        self._btn_start = BAPushButton("开始", icon="play")
         self._btn_start.setMinimumHeight(28)
         set_button_variant(self._btn_start, "primary")
         self._btn_start.clicked.connect(self._on_start)
         ctrl.addWidget(self._btn_start)
 
-        self._btn_pause = BAPushButton("暂停")
+        self._btn_pause = BAPushButton("暂停", icon="pause")
         self._btn_pause.setMinimumHeight(28)
         set_button_variant(self._btn_pause, "pale")
         self._btn_pause.setEnabled(False)
         self._btn_pause.clicked.connect(self._on_pause)
         ctrl.addWidget(self._btn_pause)
 
-        self._btn_reset = BAPushButton("重置")
+        self._btn_reset = BAPushButton("重置", icon="restart")
         self._btn_reset.setMinimumHeight(28)
         set_button_variant(self._btn_reset, "white")
         self._btn_reset.clicked.connect(self._on_reset)
@@ -912,6 +912,7 @@ class PracticePlugin(Plugin):
         self._btn_start.setText("进行中")
         self._btn_start.setEnabled(False)
         self._btn_pause.setText("暂停")
+        self._btn_pause.set_icon("pause")
         self._btn_pause.setEnabled(True)
         self._follow_timer.start()
 
@@ -938,11 +939,13 @@ class PracticePlugin(Plugin):
         if self._lane.paused:
             self._lane.resume()
             self._btn_pause.setText("暂停")
+            self._btn_pause.set_icon("pause")
             self._btn_start.setText("进行中")
             self._follow_timer.start()
         else:
             self._lane.pause()
             self._btn_pause.setText("继续")
+            self._btn_pause.set_icon("play")
             self._btn_start.setText("已暂停")
             self._follow_timer.stop()
             self._stats.setText("已暂停 — 点「继续」回到演奏")

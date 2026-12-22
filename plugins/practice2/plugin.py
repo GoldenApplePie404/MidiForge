@@ -394,7 +394,7 @@ class Practice2Plugin(Plugin):
 
         # ---- 工具条第 1 行：曲目 / 播放 / 进度 / 循环 ----
         row1 = QHBoxLayout()
-        self._btn_open = BAPushButton("打开 MIDI…")
+        self._btn_open = BAPushButton("打开 MIDI…", icon="open")
         set_button_variant(self._btn_open, "white")
         self._btn_open.clicked.connect(self._on_open_midi)
         row1.addWidget(self._btn_open)
@@ -406,12 +406,12 @@ class Practice2Plugin(Plugin):
         self._combo_demo.currentIndexChanged.connect(self._on_demo_selected)
         row1.addWidget(self._combo_demo)
 
-        self._btn_play = BAPushButton("播放")
+        self._btn_play = BAPushButton("播放", icon="play")
         set_button_variant(self._btn_play, "primary")
         self._btn_play.clicked.connect(self._on_toggle_play)
         row1.addWidget(self._btn_play)
 
-        self._btn_restart = BAPushButton("从头")
+        self._btn_restart = BAPushButton("从头", icon="restart")
         set_button_variant(self._btn_restart, "pale")
         self._btn_restart.clicked.connect(self._on_restart)
         row1.addWidget(self._btn_restart)
@@ -576,6 +576,7 @@ class Practice2Plugin(Plugin):
         self._spin_a.setValue(0.0)
         self._spin_b.setValue(round(song.duration, 2))
         self._btn_play.setText("播放")
+        self._btn_play.set_icon("play")
         self.log.info("已加载 %s：%d 音 / %.1fs / %.0f BPM",
                       Path(path).name, len(song.notes), song.duration, song.bpm)
 
@@ -601,7 +602,9 @@ class Practice2Plugin(Plugin):
         self._sync_play_button()
 
     def _sync_play_button(self):
-        self._btn_play.setText("暂停" if self.engine.playing else "播放")
+        playing = bool(self.engine.playing)
+        self._btn_play.setText("暂停" if playing else "播放")
+        self._btn_play.set_icon("pause" if playing else "play")
 
     def _on_seek(self, pos: float):
         self.engine.seek(pos)

@@ -63,7 +63,7 @@ class LogView(BAPanel):
         self._channel_combo.setMinimumWidth(70)
         self._channel_combo.currentIndexChanged.connect(self._on_filter_changed)
 
-        self.clear_btn = BAPushButton("清空")
+        self.clear_btn = BAPushButton("清空", icon="clear")
         set_button_variant(self.clear_btn, "white")
 
         bar.addWidget(self._title)

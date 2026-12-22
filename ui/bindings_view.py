@@ -247,9 +247,9 @@ class BindingEditDialog(BADialog):
         sroot.addWidget(self.source_table)
 
         src_bar = QHBoxLayout()
-        self.add_src_btn = make_button("+ MIDI 源", "pale")
-        self.add_kbd_src_btn = make_button("+ 键盘源", "pale")
-        self.del_src_btn = make_button("- 删除选中源", "white")
+        self.add_src_btn = make_button("+ MIDI 源", "pale", icon="add")
+        self.add_kbd_src_btn = make_button("+ 键盘源", "pale", icon="add")
+        self.del_src_btn = make_button("- 删除选中源", "white", icon="minus")
         src_bar.addWidget(self.add_src_btn)
         src_bar.addWidget(self.add_kbd_src_btn)
         src_bar.addWidget(self.del_src_btn)
@@ -306,7 +306,7 @@ class BindingEditDialog(BADialog):
         kbd_row = QHBoxLayout()
         self.kbd_key_edit = QLineEdit()
         self.kbd_key_edit.setPlaceholderText("如 f1 / ctrl+k / ctrl+shift+s")
-        self.kbd_record_btn = make_button("录制", "white")
+        self.kbd_record_btn = make_button("录制", "white", icon="record")
         self.kbd_record_btn.setFixedWidth(70)
         self.kbd_record_btn.clicked.connect(lambda: self._record_into(self.kbd_key_edit))
         kbd_row.addWidget(self.kbd_key_edit, 1)
@@ -317,7 +317,7 @@ class BindingEditDialog(BADialog):
         src_form.addRow(self.kbd_group)
         self._on_src_type_changed(0)
 
-        self.save_src_btn = make_button("保存到选中源", "primary")
+        self.save_src_btn = make_button("保存到选中源", "primary", icon="save")
         sroot.addWidget(self.src_edit)
         sroot.addWidget(self.save_src_btn)
 
@@ -386,7 +386,7 @@ class BindingEditDialog(BADialog):
         self.key_edit.setPlaceholderText("如 f1 / ctrl+k")
         if self._binding.key_out:
             self.key_edit.setText(self._binding.key_out.get("key", ""))
-        self.key_record_btn = make_button("录制", "white")
+        self.key_record_btn = make_button("录制", "white", icon="record")
         self.key_record_btn.setFixedWidth(70)
         self.key_record_btn.clicked.connect(lambda: self._record_into(self.key_edit))
         key_row.addWidget(self.key_edit, 1)
@@ -449,6 +449,7 @@ class BindingEditDialog(BADialog):
         btn = self.key_record_btn if target is self.key_edit else self.kbd_record_btn
         self._recording_btn = btn
         btn.setText("停止")
+        btn.set_icon("stop")
         set_button_variant(btn, "accent")
         self.activateWindow()
         self.setFocus()
@@ -460,6 +461,7 @@ class BindingEditDialog(BADialog):
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
             self._recording_btn.setText("录制")
+            self._recording_btn.set_icon("record")
             set_button_variant(self._recording_btn, "white")
         self._recording_target = None
         self._recording_btn = None
@@ -472,6 +474,7 @@ class BindingEditDialog(BADialog):
         self._recording_target.setStyleSheet("")
         if self._recording_btn:
             self._recording_btn.setText("录制")
+            self._recording_btn.set_icon("record")
             set_button_variant(self._recording_btn, "white")
         self._recording_target = None
         self._recording_btn = None
@@ -639,12 +642,12 @@ class BindingsView(BAPanel):
         bar = QHBoxLayout()
         bar.setSpacing(6)
         title = BASectionTitle("信号绑定")
-        self.add_btn = make_button("新增绑定", "primary")
-        self.edit_btn = make_button("编辑", "pale")
-        self.test_btn = make_button("测试触发", "pale")
-        self.del_btn = make_button("删除", "white")
-        self.export_btn = make_button("导出 JSON", "white")
-        self.import_btn = make_button("导入 JSON", "white")
+        self.add_btn = make_button("新增绑定", "primary", icon="add")
+        self.edit_btn = make_button("编辑", "pale", icon="edit")
+        self.test_btn = make_button("测试触发", "pale", icon="play")
+        self.del_btn = make_button("删除", "white", icon="trash")
+        self.export_btn = make_button("导出 JSON", "white", icon="export")
+        self.import_btn = make_button("导入 JSON", "white", icon="import")
 
         bar.addWidget(title, 0, Qt.AlignmentFlag.AlignVCenter)
         bar.addStretch(1)

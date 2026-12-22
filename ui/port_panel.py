@@ -15,7 +15,7 @@ class PortPanel(BAPanel):
         self.output_combo = QComboBox()
         self.virtual_label = QLabel("虚拟端口: 未检测")
         self.virtual_label.setObjectName("virtualStatus")
-        self.refresh_btn = BAPushButton("刷新设备")
+        self.refresh_btn = BAPushButton("刷新设备", icon="refresh")
         self.refresh_btn.clicked.connect(self.refresh)
         self._build()
         self.refresh()

@@ -90,11 +90,11 @@ class RecorderPlugin(Plugin):
         bar = QHBoxLayout()
 
         # 录制按钮：空闲态白底 + 暗红字描边（danger），录制中切黄底强调（accent）
-        self._btn_record = make_button("录制", "danger")
+        self._btn_record = make_button("录制", "danger", icon="record")
         self._btn_record.clicked.connect(self._toggle_record)
         bar.addWidget(self._btn_record)
 
-        self._btn_play = make_button("回放", "primary")
+        self._btn_play = make_button("回放", "primary", icon="play")
         self._btn_play.clicked.connect(self._toggle_play)
         bar.addWidget(self._btn_play)
 
@@ -120,15 +120,15 @@ class RecorderPlugin(Plugin):
         self._lbl_timer.setFont(mono)
         bar.addWidget(self._lbl_timer)
 
-        btn_save = make_button("保存 .mid", "white")
+        btn_save = make_button("保存 .mid", "white", icon="save")
         btn_save.clicked.connect(self._on_save)
         bar.addWidget(btn_save)
 
-        btn_load = make_button("加载 .mid", "white")
+        btn_load = make_button("加载 .mid", "white", icon="open")
         btn_load.clicked.connect(self._on_load)
         bar.addWidget(btn_load)
 
-        btn_clear = make_button("清空", "white")
+        btn_clear = make_button("清空", "white", icon="clear")
         btn_clear.clicked.connect(self._on_clear)
         bar.addWidget(btn_clear)
 
@@ -172,6 +172,7 @@ class RecorderPlugin(Plugin):
         self._recording = True
         self._timer.start()
         self._btn_record.setText("停止")
+        self._btn_record.set_icon("stop")
         # 录制中：黄底强调 + 藏青字（BA 四色规则）
         set_button_variant(self._btn_record, "accent")
         self._update_buttons()
@@ -181,6 +182,7 @@ class RecorderPlugin(Plugin):
         self._recording = False
         self._timer.stop()
         self._btn_record.setText("录制")
+        self._btn_record.set_icon("record")
         set_button_variant(self._btn_record, "danger")
         self._update_buttons()
         self.log.info("录制停止，共 %d 条消息，时长 %s",
@@ -209,6 +211,7 @@ class RecorderPlugin(Plugin):
         self._btn_play.setEnabled(not recording)
         self._btn_record.setEnabled(not playing)
         self._btn_play.setText("停止" if playing else "回放")
+        self._btn_play.set_icon("stop" if playing else "play")
 
     # ============ 消息列表 ============
 
