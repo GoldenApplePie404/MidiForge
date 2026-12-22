@@ -17,13 +17,14 @@ if str(_APP_ROOT) not in sys.path:
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
-    QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton,
+    QCheckBox, QHBoxLayout,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from core.plugin import Plugin
 from midi import sysex as L
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, make_button
 
 
 DEFAULT_CONFIG = {
@@ -99,29 +100,29 @@ class SysExEditorPlugin(Plugin):
     # ============ UI ============
 
     def create_panel(self) -> QWidget:
-        root = QWidget()
+        root = BAPanel()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(18, 12, 16, 14)
+        layout.setSpacing(8)
 
-        title = QLabel("SysEx 抓包器 — 查看设备私有消息（只读）")
-        title.setObjectName("sectionTitle")
+        title = BASectionTitle("SysEx 抓包器 — 查看设备私有消息（只读）")
         layout.addWidget(title)
 
         # ---- 抓包区 ----
-        capture_frame = QFrame()
-        capture_frame.setObjectName("panel")
+        capture_frame = BAPanel(accent=False)
         cap_row = QVBoxLayout(capture_frame)
+        cap_row.setContentsMargins(14, 10, 14, 12)
+        cap_row.setSpacing(8)
 
         cap_bar = QHBoxLayout()
-        cap_title = QLabel("接收抓包")
-        cap_title.setObjectName("sectionTitle")
+        cap_title = BASectionTitle("接收抓包")
         self._chk_pause = QCheckBox("暂停")
         self._chk_pause.toggled.connect(lambda v: setattr(self, "_capture_paused", v))
-        btn_copy = QPushButton("复制 hex")
+        btn_copy = make_button("复制 hex", "white")
         btn_copy.clicked.connect(self._on_copy_selected)
-        btn_save = QPushButton("导出 CSV")
+        btn_save = make_button("导出 CSV", "white")
         btn_save.clicked.connect(self._on_export_csv)
-        btn_clear_cap = QPushButton("清空")
+        btn_clear_cap = make_button("清空", "white")
         btn_clear_cap.clicked.connect(self._on_clear_capture)
         cap_bar.addWidget(cap_title)
         cap_bar.addStretch(1)
@@ -143,11 +144,6 @@ class SysExEditorPlugin(Plugin):
         cap_row.addWidget(self._table)
 
         layout.addWidget(capture_frame, 1)
-
-        root.setStyleSheet(
-            f'QLabel#sectionTitle {{ color: {QSS.PRIMARY}; font-size: 13px; font-weight: 600; }}'
-            f'QLabel {{ color: {QSS.TEXT}; }}'
-        )
 
         self._panel = root
         return root
@@ -171,7 +167,8 @@ class SysExEditorPlugin(Plugin):
         except Exception:
             core, level, reason, summary = [], L.RISK_OK, "解析失败", parsed.raw_hex
 
-        colors = {L.RISK_OK: QSS.PRIMARY, L.RISK_WARN: "#FFB300", L.RISK_HIGH: QSS.ERROR}
+        # 风险色仅用于文字：正常藏青 / 警告琥珀 / 高危暗红
+        colors = {L.RISK_OK: QSS.NAVY, L.RISK_WARN: "#B07A00", L.RISK_HIGH: QSS.ERROR}
         r = self._table.rowCount()
         self._table.insertRow(r)
         values = [_now_str(), summary, L.RANK_TEXT.get(level, "?"), str(len(p)), parsed.raw_hex]
@@ -180,7 +177,7 @@ class SysExEditorPlugin(Plugin):
         for i, v in enumerate(values):
             item = QTableWidgetItem(str(v))
             if i == 2:
-                item.setForeground(QColor(colors.get(level, QSS.PRIMARY)))
+                item.setForeground(QColor(colors.get(level, QSS.NAVY)))
             if i == 4:
                 item.setFont(mono_font)
             self._table.setItem(r, i, item)
