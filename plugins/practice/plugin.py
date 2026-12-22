@@ -901,13 +901,13 @@ class PracticePlugin(Plugin):
             if not factory:
                 return
             notes = factory(bpm)
-            self._stats.setText(f"🎹 练习: {name} ({len(notes)} 音) → 开始!")
+            self._stats.setText(f"练习: {name} ({len(notes)} 音) → 开始!")
             key = "C"
             meter = "4/4"
 
         self._lane.set_notes(notes, bpm=bpm)
         self._render_score(notes, bpm, key, meter)
-        self._stats.setText("🎯 进行中... 得分: 0 | P0 G0 O0 M0")
+        self._stats.setText("进行中... 得分: 0 | P0 G0 O0 M0")
         self._lane.start()
         self._btn_start.setText("进行中")
         self._btn_start.setEnabled(False)
@@ -986,7 +986,7 @@ class PracticePlugin(Plugin):
         self._btn_pause.setText("暂停")
         self._btn_pause.setEnabled(False)
         self._follow_timer.stop()
-        self._stats.setText(f"✅ 练习结束！总分 {score:.0f}/100 — P{h['perfect']} G{h['good']} O{h['ok']} M{h['miss']}")
+        self._stats.setText(f"练习结束！总分 {score:.0f}/100 — P{h['perfect']} G{h['good']} O{h['ok']} M{h['miss']}")
 
 
     # -------- MIDI 导入 --------
