@@ -2,9 +2,11 @@
 
 from typing import Callable, Dict
 
-from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSpinBox
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QSpinBox
 
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, make_button
 
 _TYPE_DEFS = {
     "note_on": {"p1": "音符", "p2": "力度", "p1_max": 127, "p2_max": 127, "kw": ("note", "velocity")},
@@ -15,10 +17,9 @@ _TYPE_DEFS = {
 }
 
 
-class SendPanel(QFrame):
+class SendPanel(BAPanel):
     def __init__(self, send_cb: Callable[[str, int, Dict[str, int]], None], parent=None):
         super().__init__(parent)
-        self.setObjectName("panel")
         self.send_cb = send_cb
         self.channel_spin = QSpinBox()
         self.channel_spin.setRange(0, 15)
@@ -27,13 +28,13 @@ class SendPanel(QFrame):
         self.type_combo.addItems(list(_TYPE_DEFS.keys()))
         self.param1_spin = QSpinBox()
         self.param2_spin = QSpinBox()
-        self.send_btn = QPushButton("发送")
-        self.send_btn.setStyleSheet(f"background-color:{QSS.PRIMARY}; color:{QSS.BG}; font-weight:600;")
+        self.send_btn = make_button("发送", "primary", icon="send")
         self.send_btn.clicked.connect(self._do_send)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.addWidget(QLabel("发送测试:"))
+        layout.setContentsMargins(16, 8, 14, 10)
+        layout.setSpacing(8)
+        layout.addWidget(BASectionTitle("发送测试"), 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addWidget(QLabel("通道"))
         layout.addWidget(self.channel_spin)
         layout.addWidget(self.type_combo)

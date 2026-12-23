@@ -63,6 +63,44 @@ python -m venv .venv
 
 ---
 
+## 打包为 exe（分发给他人）
+
+打包成免环境便携文件夹：对方解压后双击 `MidiForge.exe` 即可，不需要安装 Python、依赖库或运行启动脚本。
+
+### 构建
+
+```bash
+.venv\Scripts\pip install -r requirements-build.txt
+.venv\Scripts\python scripts\build_exe.py
+```
+
+脚本按顺序执行：按 `MidiForge.spec` 调 PyInstaller 构建 → 白名单拷贝外部 `plugins/`、`examples/`（剔除 `__pycache__`、`practice2/sounds`、`synth/config.json` 等）→ 写入发版默认配置（空绑定模板，全部插件默认启用）→ 离屏自检（逐个插件面板 + 关键依赖探针）→ 打 zip 并写 SHA256。
+
+可选参数：`--skip-build` 复用已构建的 exe 仅重组外部目录与配置；`--no-smoke` 跳过自检；`--no-zip` 不生成压缩包。
+
+应用图标源图是 `ui/assets/ba/midiforge-source.png`（卡通音符锻造徽章，白底圆形）；`scripts/make_icon.py` 负责去白底、裁正方形、逐级减半缩放并生成 7 个尺寸写入 `ui/assets/ba/midiforge.ico`（exe 与窗口共用，另导出 256px 留档 `midiforge-app.png`）。换图时替换源图后重跑脚本并重新构建即可。
+
+### 产物
+
+| 路径 | 说明 |
+|---|---|
+| `dist/MidiForge/MidiForge.exe` | 主程序（无控制台窗口） |
+| `dist/MidiForge/_internal/` | 运行时、Qt/WebEngine、标准库与第三方依赖（勿手动修改） |
+| `dist/MidiForge/plugins/`、`examples/` | 可写外部目录，对方可自行增删插件或换采样 |
+| `dist/MidiForge/config/` | 仅带空 `bindings.json`；`plugins.json`、`audio.json` 由首次运行时生成 |
+| `dist/MidiForge-Windows-x64.zip` | 分发压缩包（顶层目录 `MidiForge/`，解压即得便携目录） |
+| `dist/MidiForge-Windows-x64.zip.sha256` | 压缩包 SHA256 校验文件 |
+
+### 分发与使用
+
+- 把 zip 发给对方，解压到桌面、文档等**可写目录**后双击 `MidiForge.exe`；不要放在 `Program Files` 等只读目录（绑定、插件配置与插件数据都写在 exe 同级）。
+- 适用 Windows 10/11 x64。exe 未签名，首次运行可能被 SmartScreen 拦截，点「更多信息 → 仍要运行」。
+- 包体约 570 MB（解压后，含 Qt WebEngine 与全部内置插件），zip 约 220 MB。
+- 故障排查：`logs/crash.log` 记录未捕获异常；也可在命令行运行 `MidiForge.exe --smoke-json out.json` 输出插件面板与依赖自检结果后自动退出。
+- 作者个人配置（`fl.json`、`config/audio.json`、`plugins/synth/config.json`、`plugins/practice2/sounds/`）不会进入发版包。
+
+---
+
 ## 使用指南
 
 > 在以下的测试中，我使用的是我的 MIDI 键盘进行测试的，型号为KeyLab Essential 61 mk3
@@ -472,8 +510,12 @@ midi/
 ├── app.py                        # GUI 入口
 ├── api.py                        # SDK：AppContext + 事件总线装饰器
 ├── start.bat           # Windows 一键启动
+├── MidiForge.spec                # PyInstaller 打包配置
 ├── requirements.txt              # 宿主主依赖
 ├── requirements-dev.txt          # 开发依赖（含 pytest + pytest-qt）
+├── requirements-build.txt        # 打包期依赖（pyinstaller）
+├── scripts/build_exe.py          # 一键构建便携包（exe + 外部目录 + zip）
+├── scripts/make_icon.py          # 由 midiforge-source.png 生成多尺寸应用图标 midiforge.ico
 ├── fl.json                       # 作者的 FL Studio 键位绑定（定制配置，见下）
 │
 ├── midi/                         # MIDI 底层

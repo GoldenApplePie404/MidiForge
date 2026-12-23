@@ -1,12 +1,14 @@
 """音频设置对话框：输出设备 / 驱动后端 / 采样率 / 缓冲区，应用即重启 mixer。"""
 
 from PyQt6.QtWidgets import (
-    QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox,
-    QPushButton, QVBoxLayout,
+    QComboBox, QFormLayout, QLabel, QMessageBox,
 )
 
+from ui import style_qss as QSS
+from ui.ba_theme import BADialog, make_button
 
-class AudioSettingsDialog(QDialog):
+
+class AudioSettingsDialog(BADialog):
     """音频输出设置。
 
     app: AppContext（用 app.audio.restart + app.save_audio_config）。
@@ -21,13 +23,14 @@ class AudioSettingsDialog(QDialog):
                ("1024（默认）", 1024), ("2048（稳定，延迟高）", 2048)]
 
     def __init__(self, app, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("音频设置")
-        self.setMinimumWidth(420)
+        super().__init__("音频设置", parent, min_width=440)
+        self.resize(480, 360)
         self._app = app
         cur = app.audio.current_config()
 
         form = QFormLayout()
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(10)
 
         # ---- 输出设备 ----
         self._device = QComboBox()
@@ -75,21 +78,19 @@ class AudioSettingsDialog(QDialog):
         hint = QLabel("切换会重建音频引擎，已加载的采样将自动重新加载。\n"
                       "配置保存在 config/audio.json，下次启动直接生效。")
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #888; font-size: 11px;")
+        hint.setStyleSheet(f"color: {QSS.MUTED}; font-size: 11px;")
 
-        btn_apply = QPushButton("应用并重启音频")
+        btn_apply = make_button("应用并重启音频", "primary", icon="refresh")
         btn_apply.clicked.connect(self._apply)
-        btn_close = QPushButton("关闭")
+        btn_close = make_button("关闭", "white")
         btn_close.clicked.connect(self.accept)
-        btn_row = QHBoxLayout()
-        btn_row.addWidget(btn_apply)
-        btn_row.addStretch(1)
-        btn_row.addWidget(btn_close)
 
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(hint)
-        layout.addLayout(btn_row)
+        self.body_layout.addLayout(form)
+        self.body_layout.addWidget(hint)
+        self.body_layout.addStretch(1)
+        self.footer_layout.addWidget(btn_apply)
+        self.footer_layout.addStretch(1)
+        self.footer_layout.addWidget(btn_close)
 
     def _apply(self) -> None:
         overrides = {

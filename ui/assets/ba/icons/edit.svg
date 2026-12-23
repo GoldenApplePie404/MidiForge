@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="edit_cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A2EFFF"/><stop offset="1" stop-color="#36B7ED"/></linearGradient></defs>
+  <g transform="rotate(40 32 32)">
+    <path d="M23 10h18v8H23z" fill="url(#edit_cyan)" stroke="#466397" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M23 18h18v26H23z" fill="#FFFFFF" stroke="#466397" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M23 44h18L32 57z" fill="#A2EFFF" stroke="#466397" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M28 24v14" stroke="#B7D5E6" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

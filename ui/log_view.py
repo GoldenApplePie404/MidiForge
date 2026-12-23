@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QHeaderView,
 
 from midi.parser import ParsedMessage
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton, set_button_variant
 
 # 消息类型中文名（用于下拉和日志）
 _TYPE_LABELS = {
@@ -23,7 +24,7 @@ _TYPE_LABELS = {
 }
 
 
-class LogView(QFrame):
+class LogView(BAPanel):
     COLUMNS = ("时间", "来源", "通道", "类型", "数值", "原始 hex", "别名/描述")
     KEYS = ("time", "source", "channel", "type", "value", "hex", "alias")
 
@@ -32,17 +33,20 @@ class LogView(QFrame):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setObjectName("panel")
         self._rows: List[dict] = []
         self._type_filter: Optional[str] = None     # None = 不过滤
         self._channel_filter: Optional[int] = None   # None = 不过滤
 
         root = QVBoxLayout(self)
+        root.setContentsMargins(16, 10, 14, 12)
+        root.setSpacing(8)
 
         # 顶部栏：标题 + 过滤控件 + 清空
         bar = QHBoxLayout()
-        self._title = QLabel("消息日志")
-        self._title.setObjectName("sectionTitle")
+        bar.setSpacing(6)
+        self._title = BASectionTitle("消息日志")
+        bar.addWidget(self._title, 0, Qt.AlignmentFlag.AlignVCenter)
+        bar.addSpacing(10)
 
         # 类型过滤
         self._type_combo = QComboBox()
@@ -59,10 +63,10 @@ class LogView(QFrame):
         self._channel_combo.setMinimumWidth(70)
         self._channel_combo.currentIndexChanged.connect(self._on_filter_changed)
 
-        self.clear_btn = QPushButton("清空")
+        self.clear_btn = BAPushButton("清空", icon="clear")
+        set_button_variant(self.clear_btn, "white")
 
         bar.addWidget(self._title)
-        bar.addSpacing(16)
         bar.addWidget(QLabel("类型:"))
         bar.addWidget(self._type_combo)
         bar.addWidget(QLabel("通道:"))

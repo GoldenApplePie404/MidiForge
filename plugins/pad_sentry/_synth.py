@@ -157,7 +157,7 @@ def generate_all(out_dir: Path, skip_existing: bool = True) -> None:
             continue
         _write_wav(path, samples)
         written += 1
-        print(f"  ✓ {name:28s} {len(samples)/SR:.2f}s")
+        print(f"  [生成] {name:28s} {len(samples)/SR:.2f}s")
     if skipped:
         print(f"  · 跳过 {skipped} 个已存在文件（保护用户音色）")
     print(f"完成：生成 {written} / 跳过 {skipped}")

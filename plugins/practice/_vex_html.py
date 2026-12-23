@@ -34,13 +34,13 @@ VEXFLOW_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  html, body { background:#16213e; color:#e0e0e0; overflow:hidden; font-family:sans-serif; }
+  html, body { background:#F3F8FC; color:#2D4664; overflow:hidden; font-family:sans-serif; }
   .score-wrap { width:100%; height:100%; overflow:auto; display:flex; flex-direction:column; justify-content:center; align-items:center; }
   svg { display:block; width:100%; height:auto; }
-  .hint { color:#666; font-size:11px; text-align:center; padding:6px; }
+  .hint { color:#4C5866; font-size:11px; text-align:center; padding:6px; }
   ::-webkit-scrollbar { width:6px; height:6px; }
-  ::-webkit-scrollbar-track { background:#1a1a2e; }
-  ::-webkit-scrollbar-thumb { background:#3a3a5e; border-radius:3px; }
+  ::-webkit-scrollbar-track { background:#E6F2FA; }
+  ::-webkit-scrollbar-thumb { background:#9FD9F5; border-radius:3px; }
 </style>
 </head>
 <body>
@@ -55,13 +55,13 @@ VEXFLOW_HTML = r"""<!DOCTYPE html>
 let _state = { notes: [], clef: 'treble', key: 'C', meter: '4/4', bpm: 120 };
 let _mode = 'treble';
 let _highlightIdx = -1;
-let _highlightColor = '#fbbf24';
+let _highlightColor = '#D9A21B';
 let _vfRefs = [];   // [{staveNote, svgX, noteIdx}]
 let _jpRefs = [];   // [{el, svgX, noteIdx}]
 let _followBeat = -1;
 const FOLLOW_WINDOW = { before: 0, after: 2 };
-const _trackPalette = ['#60a5fa', '#a78bfa', '#34d399', '#f472b6',
-                       '#fbbf24', '#38bdf8', '#fb923c', '#e879f9'];
+const _trackPalette = ['#29A9D6', '#2D4C72', '#4FB9DF', '#D9A21B',
+                       '#1F7FA8', '#7CC8E8', '#3B6B8F', '#8C6A2F'];
 
 const { Renderer, Stave, StaveNote, GhostNote, Formatter, Voice } = Vex.Flow;
 
@@ -138,9 +138,9 @@ function restForBeats(rb) {
   return parts;
 }
 
-// ===== 深色主题提亮 =====
+// ===== 浅色主题：将 VexFlow 默认的纯黑谱线/音符映射为藏青 =====
 const DARK_COLORS = new Set(['black', '#000', '#000000', '#444', '#333', '#999999']);
-const LIGHT_FILL = '#dfe6f0';
+const LIGHT_FILL = '#2D4664';
 function lightenSvg(root) {
   const els = root.querySelectorAll('*');
   for (const el of els) {
@@ -252,7 +252,7 @@ function renderTreble() {
           rect.setAttribute('y', y0 - Math.round(4 * (g.S/10)));
           rect.setAttribute('width', g.MEAS_W - 4);
           rect.setAttribute('height', (4 * g.S) + Math.round(8 * (g.S/6)));
-          rect.setAttribute('fill', '#3b82f6');
+          rect.setAttribute('fill', '#29A9D6');
           rect.setAttribute('opacity', '0.18');
           rect.setAttribute('rx', '4');
           svg.insertBefore(rect, svg.firstChild);
@@ -371,9 +371,9 @@ function renderJianpu() {
       rowMeasures.forEach((bar, bi) => {
         const barStart = bar.barIdx * beatsPerBar;
         const lx = g.CLEF_W + bi * g.MEAS_W - Math.round(2 * (g.S/10));
-        addLine(svg, NS, lx, lineY, lx, lineY + jpLineH, '#3a3a5e', Math.round(1.5 * (g.S/10)));
+        addLine(svg, NS, lx, lineY, lx, lineY + jpLineH, '#C8DFF0', Math.round(1.5 * (g.S/10)));
         if (bi === 0 && ri === 0) {
-          const t = addText(svg, NS, 4, baseY, tr.length > 5 ? tr.slice(0, 5) : tr, 0, trackLabelFont, '#888');
+          const t = addText(svg, NS, 4, baseY, tr.length > 5 ? tr.slice(0, 5) : tr, 0, trackLabelFont, '#4C5866');
           t.setAttribute('text-anchor', 'start');
         }
         const x0 = g.CLEF_W + bi * g.MEAS_W + Math.round(6 * (g.S/10));
@@ -412,7 +412,7 @@ function addText(svg, NS, x, y, digit, oct, size, color) {
   t.setAttribute('text-anchor', 'middle');
   t.setAttribute('font-size', size);
   t.setAttribute('font-family', 'sans-serif');
-  t.setAttribute('fill', color || '#e8e8e8');
+  t.setAttribute('fill', color || '#2D4664');
   t.setAttribute('font-weight', 'bold');
   t.textContent = digit;
   g.appendChild(t);
@@ -422,14 +422,14 @@ function addText(svg, NS, x, y, digit, oct, size, color) {
     for (let d = 0; d < oct; d++) {
       const c = document.createElementNS(NS, 'circle');
       c.setAttribute('cx', x); c.setAttribute('cy', y - size * 0.85 - d * octStep);
-      c.setAttribute('r', r); c.setAttribute('fill', color || '#e8e8e8');
+      c.setAttribute('r', r); c.setAttribute('fill', color || '#2D4664');
       g.appendChild(c);
     }
   } else if (oct < 0) {
     for (let d = 0; d < -oct; d++) {
       const c = document.createElementNS(NS, 'circle');
       c.setAttribute('cx', x); c.setAttribute('cy', y + size * 0.35 + d * octStep);
-      c.setAttribute('r', r); c.setAttribute('fill', color || '#e8e8e8');
+      c.setAttribute('r', r); c.setAttribute('fill', color || '#2D4664');
       g.appendChild(c);
     }
   }
@@ -444,7 +444,7 @@ function addUnderline(svg, NS, cx, y, count, sc) {
     const l = document.createElementNS(NS, 'line');
     l.setAttribute('x1', cx - w); l.setAttribute('x2', cx + w);
     l.setAttribute('y1', y + i * gap); l.setAttribute('y2', y + i * gap);
-    l.setAttribute('stroke', '#888'); l.setAttribute('stroke-width', sw);
+    l.setAttribute('stroke', '#4C5866'); l.setAttribute('stroke-width', sw);
     svg.appendChild(l);
   }
 }
@@ -462,7 +462,7 @@ function applyJpHighlight() {
   const color = _highlightColor;
   for (const ref of _jpRefs) {
     const on = ref.noteIdx === _highlightIdx;
-    ref.el.setAttribute('fill', on ? color : '#e8e8e8');
+    ref.el.setAttribute('fill', on ? color : '#2D4664');
     ref.el.setAttribute('font-size', on ? Math.round(26) : Math.round(22));
   }
   scrollToNote(ref => ref.noteIdx === _highlightIdx);
@@ -545,7 +545,7 @@ function render(data) {
 
 function highlightVf(index, color) {
   _highlightIdx = index;
-  _highlightColor = color || '#fbbf24';
+  _highlightColor = color || '#D9A21B';
   applyHighlight();
 }
 function clearHighlight() {

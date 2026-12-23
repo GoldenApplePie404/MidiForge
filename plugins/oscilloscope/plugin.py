@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle
 
 
 # ---- 常量 ----
@@ -55,7 +56,7 @@ class _OscWidget(QWidget):
         h = self.height()
 
         # ---- 背景 ----
-        painter.fillRect(self.rect(), QColor(QSS.BG))
+        painter.fillRect(self.rect(), QColor(QSS.FIELD))
 
         # ---- 分区（全部转 int，Qt 绘制接口只接受整数坐标） ----
         # Note 单条琴键条不需要太多高度；CC 热力图给足；两条波形平分剩余
@@ -71,16 +72,16 @@ class _OscWidget(QWidget):
         self._draw_heatmap(painter, 0, note_h, w, cc_h)
         self._draw_waveform(painter, 0, cy, w, half,
                             self.pitch_history, y_range=(-8192, 8191),
-                            color=QColor("#00E5FF"), label="Pitch Bend")
+                            color=QColor("#1F7FA8"), label="Pitch Bend")
         self._draw_waveform(painter, 0, at_y, w, half,
                             self.at_history, y_range=(0, 127),
-                            color=QColor("#FF4081"), label="Aftertouch")
+                            color=QColor("#D9A21B"), label="Aftertouch")
 
     # ---------- Note 活动区 ----------
     def _draw_note_activity(self, p, x, y, w, h) -> None:
         title_font = QFont("Consolas", 10)
         p.setFont(title_font)
-        p.setPen(QColor(QSS.PRIMARY))
+        p.setPen(QColor(QSS.NAVY))
         p.drawText(x + 4, y + 14, "Note 活动 (按键实时点亮)")
 
         # 内容区：顶部让出标题行(20px)，底部让出键号刻度行(14px)
@@ -94,24 +95,25 @@ class _OscWidget(QWidget):
         # 单条琴键条：128 键横排，任一通道按下即整列点亮（取最大力度）
         cell_w = max(area_w / 128.0, 1.0)
 
-        # 先画空白琴键底（区分黑键更暗）
+        # 先画空白琴键底（浅色 BA：白键白底、黑键藏青）
         p.setPen(Qt.PenStyle.NoPen)
         for note in range(128):
-            # C 音（note % 12 == 0）与黑键加暗区分，方便定位
+            # C 音（note % 12 == 0）与黑键区分，方便定位
             is_black = note % 12 in (1, 3, 6, 8, 10)
-            base = QColor(28, 34, 44, 255) if is_black else QColor(18, 24, 34, 255)
+            base = QColor(QSS.NAVY) if is_black else QColor(QSS.WHITE)
             p.fillRect(QRectF(area_x + note * cell_w, area_y, cell_w - 0.5, area_h), base)
 
-        # 点亮按住的键
+        # 点亮按住的键：青蓝 → 深蓝 按力度插值
         for note in range(128):
             vel = max(self.note_grid[ch][note] for ch in range(NUM_CHANNELS))
             if vel <= 0:
                 continue
             ratio = min(vel / 127.0, 1.0)
-            g = int(110 + ratio * 130)
-            b = int(210 + ratio * 45)
+            r = int(114 + ratio * (31 - 114))
+            g = int(218 + ratio * (127 - 218))
+            b = int(255 + ratio * (168 - 255))
             p.fillRect(QRectF(area_x + note * cell_w, area_y, cell_w - 0.5, area_h),
-                       QColor(0, g, b, 235))
+                       QColor(r, g, b, 235))
 
         # 琴键边框
         p.setPen(QPen(QColor(QSS.BORDER), 1))
@@ -129,7 +131,7 @@ class _OscWidget(QWidget):
     def _draw_heatmap(self, p, x, y, w, h) -> None:
         title_font = QFont("Consolas", 10)
         p.setFont(title_font)
-        p.setPen(QColor(QSS.PRIMARY))
+        p.setPen(QColor(QSS.NAVY))
         p.drawText(x + 4, y + 14, "CC 控制器热力图 (Channel × CC#)")
 
         # 内容区：顶部让出标题行(20px)，底部让出 CC 刻度行(14px)
@@ -152,15 +154,14 @@ class _OscWidget(QWidget):
                 rect = QRectF(area_x + cc * cell_w, area_y + ch * cell_h,
                               cell_w - 0.5, cell_h - 0.5)
                 if val > 0:
-                    # val (0-127) → 颜色亮度
+                    # val (0-127) → 颜色亮度：亮青 → 深蓝
                     ratio = val / 127.0
-                    # 霓虹蓝绿渐变
-                    r = int(0 + ratio * 30)
-                    g = int(150 + ratio * 105)
-                    b = int(200 + ratio * 55)
-                    p.fillRect(rect, QColor(r, g, b, 180))
+                    r = int(191 + ratio * (31 - 191))
+                    g = int(233 + ratio * (127 - 233))
+                    b = int(250 + ratio * (168 - 250))
+                    p.fillRect(rect, QColor(r, g, b, 235))
                 else:
-                    p.fillRect(rect, QColor(20, 25, 35, 200))
+                    p.fillRect(rect, QColor(QSS.PALE))
 
         # Channel 标签
         p.setPen(QColor(QSS.TEXT))
@@ -184,7 +185,7 @@ class _OscWidget(QWidget):
     def _draw_waveform(self, p, x, y, w, h, history, y_range, color, label) -> None:
         title_font = QFont("Consolas", 10)
         p.setFont(title_font)
-        p.setPen(QColor(QSS.PRIMARY))
+        p.setPen(QColor(QSS.NAVY))
         p.drawText(x + 4, y + 14, label)
 
         area_x = x + 4
@@ -320,12 +321,12 @@ class OscilloscopePlugin(Plugin):
     # ============ UI ============
 
     def create_panel(self) -> QWidget:
-        root = QWidget()
+        root = BAPanel()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(18, 12, 16, 14)
+        layout.setSpacing(8)
 
-        title = QLabel("实时 MIDI 示波器")
-        title.setObjectName("sectionTitle")
+        title = BASectionTitle("实时 MIDI 示波器")
         layout.addWidget(title)
 
         # ---- 工具栏 ----
@@ -357,7 +358,7 @@ class OscilloscopePlugin(Plugin):
         # ---- 画布 ----
         self._osc = _OscWidget()
         self._osc.setStyleSheet(
-            f'background-color: {QSS.BG}; border: 1px solid {QSS.BORDER}; border-radius: 6px;')
+            f'background-color: {QSS.FIELD}; border: 1px solid {QSS.BORDER}; border-radius: 6px;')
         layout.addWidget(self._osc, 1)
 
         self._panel = root

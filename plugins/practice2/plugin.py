@@ -45,6 +45,33 @@ from plugins.practice2._engine import (MODE_FOLLOW, MODE_LISTEN, MODE_WAIT,
                                          Song, SongNote, DriftEngine, load_song)
 
 try:
+    from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton, set_button_variant
+except Exception:
+    from PyQt6.QtWidgets import QFrame
+
+    BAPanel = QFrame
+
+    class BASectionTitle(QLabel):
+        """独立运行时无宿主主题模块的降级标题。"""
+
+        def __init__(self, text="", parent=None):
+            super().__init__(text, parent)
+            font = self.font()
+            font.setBold(True)
+            self.setFont(font)
+
+    def set_button_variant(button, variant="pale"):
+        return button
+
+    class BAPushButton(QPushButton):
+        """独立运行时无宿主主题模块的降级按钮。"""
+
+        def __init__(self, text="", parent=None, variant="pale", angle=10.0, icon=None):
+            super().__init__(text, parent)
+
+from ui.ba_theme import BAPanel, BASectionTitle, BAPushButton, set_button_variant
+
+try:
     import pygame
 except ImportError:
     pygame = None
@@ -357,18 +384,18 @@ class Practice2Plugin(Plugin):
         return self._panel
 
     def _build_panel(self) -> QWidget:
-        root = QWidget()
+        root = BAPanel()
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(6)
+        layout.setContentsMargins(18, 12, 16, 14)
+        layout.setSpacing(8)
 
-        title = QLabel("🎹 Practice2 — 下落音符钢琴练习（88 键）")
-        title.setObjectName("sectionTitle")
-        layout.addWidget(title)
+        title = BASectionTitle("Practice2 · 下落音符钢琴练习（88 键）")
+        layout.addWidget(title, 0, Qt.AlignmentFlag.AlignLeft)
 
         # ---- 工具条第 1 行：曲目 / 播放 / 进度 / 循环 ----
         row1 = QHBoxLayout()
-        self._btn_open = QPushButton("打开 MIDI…")
+        self._btn_open = BAPushButton("打开 MIDI…", icon="open")
+        set_button_variant(self._btn_open, "white")
         self._btn_open.clicked.connect(self._on_open_midi)
         row1.addWidget(self._btn_open)
 
@@ -379,11 +406,13 @@ class Practice2Plugin(Plugin):
         self._combo_demo.currentIndexChanged.connect(self._on_demo_selected)
         row1.addWidget(self._combo_demo)
 
-        self._btn_play = QPushButton("▶ 播放")
+        self._btn_play = BAPushButton("播放", icon="play")
+        set_button_variant(self._btn_play, "primary")
         self._btn_play.clicked.connect(self._on_toggle_play)
         row1.addWidget(self._btn_play)
 
-        self._btn_restart = QPushButton("↺ 从头")
+        self._btn_restart = BAPushButton("从头", icon="restart")
+        set_button_variant(self._btn_restart, "pale")
         self._btn_restart.clicked.connect(self._on_restart)
         row1.addWidget(self._btn_restart)
 
@@ -395,12 +424,14 @@ class Practice2Plugin(Plugin):
         self._chk_loop = QCheckBox("A-B 循环")
         self._chk_loop.toggled.connect(self._on_loop_changed)
         row1.addWidget(self._chk_loop)
-        self._btn_set_a = QPushButton("A=此处")
+        self._btn_set_a = BAPushButton("A=此处")
+        set_button_variant(self._btn_set_a, "white")
         self._btn_set_a.clicked.connect(lambda: self._on_set_loop_point(0))
         row1.addWidget(self._btn_set_a)
         self._spin_a = self._make_spin()
         row1.addWidget(self._spin_a)
-        self._btn_set_b = QPushButton("B=此处")
+        self._btn_set_b = BAPushButton("B=此处")
+        set_button_variant(self._btn_set_b, "white")
         self._btn_set_b.clicked.connect(lambda: self._on_set_loop_point(1))
         row1.addWidget(self._btn_set_b)
         self._spin_b = self._make_spin()
@@ -476,11 +507,6 @@ class Practice2Plugin(Plugin):
                       "Shift = 临时延音，空格 = 播放/暂停，Esc = 全部静音。MIDI 键盘即插即弹。")
         hint.setStyleSheet(f"color:{QSS.MUTED}; font-size:11px;")
         layout.addWidget(hint)
-
-        root.setStyleSheet(
-            f'QLabel#sectionTitle {{ color: {QSS.PRIMARY}; font-size: 13px; font-weight: 600; }}'
-            f'QLabel {{ color: {QSS.TEXT}; }}'
-        )
         return root
 
     def _make_spin(self) -> QDoubleSpinBox:
@@ -549,7 +575,8 @@ class Practice2Plugin(Plugin):
         self._fill_parts()
         self._spin_a.setValue(0.0)
         self._spin_b.setValue(round(song.duration, 2))
-        self._btn_play.setText("▶ 播放")
+        self._btn_play.setText("播放")
+        self._btn_play.set_icon("play")
         self.log.info("已加载 %s：%d 音 / %.1fs / %.0f BPM",
                       Path(path).name, len(song.notes), song.duration, song.bpm)
 
@@ -575,7 +602,9 @@ class Practice2Plugin(Plugin):
         self._sync_play_button()
 
     def _sync_play_button(self):
-        self._btn_play.setText("Ⅱ 暂停" if self.engine.playing else "▶ 播放")
+        playing = bool(self.engine.playing)
+        self._btn_play.setText("暂停" if playing else "播放")
+        self._btn_play.set_icon("pause" if playing else "play")
 
     def _on_seek(self, pos: float):
         self.engine.seek(pos)

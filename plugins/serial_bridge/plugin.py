@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 
 from core.plugin import Plugin
 from ui import style_qss as QSS
+from ui.ba_theme import BAPanel, BASectionTitle, make_button
 
 _HERE = Path(__file__).parent
 if str(_HERE) not in sys.path:
@@ -365,14 +366,12 @@ class SerialBridge(Plugin):
     # ============ 面板 ============
 
     def create_panel(self) -> QWidget:
-        box = QWidget()
-        box.setStyleSheet(f"background-color: {QSS.BG}; border-radius: 8px;")
+        box = BAPanel()
         root = QVBoxLayout(box)
-        root.setContentsMargins(12, 12, 12, 12)
+        root.setContentsMargins(18, 12, 16, 14)
         root.setSpacing(8)
 
-        title = QLabel("🔌 SerialBridge · 串口 ↔ MIDI 双向桥")
-        title.setStyleSheet(f"color: {QSS.TEXT}; font-size: 14px; font-weight: 700;")
+        title = BASectionTitle("SerialBridge · 串口 ↔ MIDI 双向桥")
         root.addWidget(title)
 
         hint = QLabel("串口 ↔ MIDI 双向桥。透传协议：串口上跑标准 MIDI 字节流"
@@ -395,7 +394,7 @@ class SerialBridge(Plugin):
         self._combo_port.setMinimumWidth(170)
         bar.addWidget(self._combo_port)
 
-        self._btn_refresh = QPushButton("刷新")
+        self._btn_refresh = make_button("刷新", "white", icon="refresh")
         self._btn_refresh.setToolTip("重新枚举串口（热插拔后手动刷新）")
         self._btn_refresh.clicked.connect(self._refresh_ports)
         bar.addWidget(self._btn_refresh)
@@ -438,7 +437,7 @@ class SerialBridge(Plugin):
 
         bar.addStretch(1)
 
-        self._btn_connect = QPushButton("连接")
+        self._btn_connect = make_button("连接", "primary", icon="link")
         self._btn_connect.clicked.connect(self._on_connect)
         bar.addWidget(self._btn_connect)
         root.addLayout(bar)
@@ -476,7 +475,7 @@ class SerialBridge(Plugin):
         self._monitor.setPlaceholderText(
             "十六进制监视（最近 200 行）·  → 串口进   ← 串口出")
         self._monitor.setStyleSheet(
-            f"background-color: {QSS.CARD}; color: {QSS.TEXT};"
+            f"background-color: {QSS.FIELD}; color: {QSS.INK};"
             f"border: 1px solid {QSS.BORDER}; border-radius: 6px;"
             f"font-family: Consolas, monospace; font-size: 11px;")
         root.addWidget(self._monitor, 1)
@@ -509,7 +508,7 @@ class SerialBridge(Plugin):
         v.addWidget(lbl_in)
         self._tbl_in = self._make_map_table(inbound=True)
         v.addWidget(self._tbl_in)
-        btn_in = QPushButton("＋ 添加入向映射")
+        btn_in = make_button("＋ 添加入向映射", "white", icon="add")
         btn_in.clicked.connect(lambda: self._map_add_row(self._tbl_in, True))
         v.addWidget(btn_in)
 
@@ -521,7 +520,7 @@ class SerialBridge(Plugin):
         v.addWidget(lbl_out)
         self._tbl_out = self._make_map_table(inbound=False)
         v.addWidget(self._tbl_out)
-        btn_out = QPushButton("＋ 添加出向映射")
+        btn_out = make_button("＋ 添加出向映射", "white", icon="add")
         btn_out.clicked.connect(lambda: self._map_add_row(self._tbl_out, False))
         v.addWidget(btn_out)
 
@@ -539,7 +538,7 @@ class SerialBridge(Plugin):
         t.setMinimumHeight(64)
         t.setMaximumHeight(120)
         t.setStyleSheet(
-            f"background-color: {QSS.CARD}; color: {QSS.TEXT};"
+            f"background-color: {QSS.WHITE}; color: {QSS.TEXT};"
             f"border: 1px solid {QSS.BORDER}; border-radius: 6px;"
             f"font-size: 11px;")
         t.itemChanged.connect(self._on_map_changed)   # 启用勾选列
@@ -590,7 +589,7 @@ class SerialBridge(Plugin):
             table.setCellWidget(r, 3, _combo([("模拟", "analog"), ("数字", "digital")],
                                              cfg.get("target", "analog")))
             table.setCellWidget(r, 4, _spin(0, 15, cfg.get("port", 0)))
-        btn = QPushButton("删")
+        btn = make_button("删", "white", icon="trash")
         btn.setToolTip("删除此映射行")
         btn.clicked.connect(lambda _, tb=table, b=btn: self._map_del_row(tb, b))
         table.setCellWidget(r, 5, btn)

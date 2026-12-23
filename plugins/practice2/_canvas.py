@@ -33,10 +33,10 @@ WHITE_PC = {0, 2, 4, 5, 7, 9, 11}
 # 电脑键盘映射：C4 起 17 个半音（a w s e d f t g y h u j k o l p ;）
 KEY_BINDING = "awsedftgyhujkolp;"
 
-# 音符调色板（按通道轮转；伴奏统一用暗色）
-PALETTE = ["#00E5FF", "#B388FF", "#34D399", "#F472B6",
-           "#FBBF24", "#38BDF8", "#FB923C", "#E879F9"]
-ACCOMP_COLOR = "#4A5678"
+# 音符调色板（按通道轮转；仅使用 BA 蓝/青/黄系，不含紫色；伴奏统一用蓝灰）
+PALETTE = ["#29A9D6", "#2D4C72", "#4FB9DF", "#D9A21B",
+           "#1F7FA8", "#7CC8E8", "#3B6B8F", "#8C6A2F"]
+ACCOMP_COLOR = "#7C93AB"
 
 KB_HEIGHT = 96          # 键盘区高度（px）
 PROGRESS_H = 4          # 顶部进度条高度
@@ -141,18 +141,18 @@ class DriftCanvas(QWidget):
         painter.fillRect(QRectF(0, 0, w, PROGRESS_H), QColor(QSS.BORDER))
         if eng.song and eng.song.duration > 0:
             frac = max(0.0, min(1.0, pos / eng.song.duration))
-            painter.fillRect(QRectF(0, 0, w * frac, PROGRESS_H), QColor(QSS.PRIMARY))
+            painter.fillRect(QRectF(0, 0, w * frac, PROGRESS_H), QColor(QSS.NAVY))
             if eng.loop_enabled and eng.song.duration > 0:
                 # A-B 区间刻度
                 a = eng.loop_a / eng.song.duration
                 b = min(1.0, eng.loop_b / eng.song.duration)
                 painter.fillRect(QRectF(w * a, 0, max(2.0, w * (b - a)), PROGRESS_H),
-                                 QColor(179, 136, 255, 140))
+                                 QColor(255, 211, 64, 150))
 
     def _draw_fall(self, painter: QPainter, pos: float) -> None:
         eng = self.engine
         area = self._fall_rect()
-        painter.fillRect(area, QColor("#0A0E18"))
+        painter.fillRect(area, QColor(QSS.FIELD))
 
         if eng.song:
             fall_h = area.height()
@@ -179,7 +179,7 @@ class DriftCanvas(QWidget):
                 painter.drawRoundedRect(rect, 3, 3)
 
         # 键盘线（判定线）
-        painter.setPen(QPen(QColor(QSS.PRIMARY), 1, Qt.PenStyle.DotLine))
+        painter.setPen(QPen(QColor(QSS.ICON), 1, Qt.PenStyle.DotLine))
         painter.drawLine(QPointF(0, area.bottom()), QPointF(self.width(), area.bottom()))
 
     def _draw_keyboard(self, painter: QPainter) -> None:
@@ -192,31 +192,31 @@ class DriftCanvas(QWidget):
         # 白键
         for p in self._whites:
             r = self._key_rect(p)
-            color = QColor("#E8ECF4")
+            color = QColor(QSS.WHITE)
             if p in eng.pressed:
-                color = QColor(QSS.PRIMARY).lighter(120)
-            painter.setPen(QPen(QColor(QSS.BORDER), 1))
+                color = QColor(QSS.CYAN)
+            painter.setPen(QPen(QColor("#A6BFD1"), 1))
             painter.setBrush(color)
             painter.drawRect(r)
             # 等待模式：待按键描边
             if p in expected:
-                painter.setPen(QPen(QColor("#22C55E"), 2))
+                painter.setPen(QPen(QColor(QSS.NAVY), 2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(r.adjusted(1, 1, -1, -1))
             # 命中/漏掉闪灯
             if p in eng.hit_flash and now < eng.hit_flash[p]:
-                painter.fillRect(r, QColor(34, 197, 94, 110))
+                painter.fillRect(r, QColor(114, 218, 255, 120))
             elif p in eng.miss_flash and now < eng.miss_flash[p]:
-                painter.fillRect(r, QColor(255, 82, 82, 110))
+                painter.fillRect(r, QColor(155, 58, 58, 90))
             # 标注：C 键名 + 电脑键盘字母
             if p % 12 == 0:
-                painter.setPen(QColor("#6B7590"))
+                painter.setPen(QColor(QSS.MUTED))
                 painter.setFont(QFont("Segoe UI", 7))
                 painter.drawText(r, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter,
                                  _note_name(p))
             if C4 <= p <= C4 + len(KEY_BINDING) - 1:
                 ch = KEY_BINDING[p - C4]
-                painter.setPen(QColor("#303A55" if not _is_white(p) else "#5A647F"))
+                painter.setPen(QColor(QSS.MUTED))
                 painter.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
                 painter.drawText(r, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter, ch)
 
@@ -226,23 +226,23 @@ class DriftCanvas(QWidget):
             if _is_white(p):
                 continue
             r = self._key_rect(p)
-            color = QColor("#141B30")
+            color = QColor("#2D4664")
             if p in eng.pressed:
-                color = QColor(QSS.PRIMARY).darker(160)
-            painter.setPen(QPen(QColor("#05070D"), 1))
+                color = QColor(QSS.CYAN)
+            painter.setPen(QPen(QColor("#1B2F47"), 1))
             painter.setBrush(color)
             painter.drawRect(r)
             if p in expected:
-                painter.setPen(QPen(QColor("#22C55E"), 2))
+                painter.setPen(QPen(QColor(QSS.YELLOW), 2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(r.adjusted(1, 1, -1, -1))
             if p in eng.hit_flash and now < eng.hit_flash[p]:
-                painter.fillRect(r, QColor(34, 197, 94, 130))
+                painter.fillRect(r, QColor(114, 218, 255, 150))
             elif p in eng.miss_flash and now < eng.miss_flash[p]:
-                painter.fillRect(r, QColor(255, 82, 82, 130))
+                painter.fillRect(r, QColor(155, 58, 58, 120))
             if C4 <= p <= C4 + len(KEY_BINDING) - 1:
                 ch = KEY_BINDING[p - C4]
-                painter.setPen(QColor("#8A94B0"))
+                painter.setPen(QColor(QSS.PALE))
                 painter.setFont(QFont("Consolas", 7, QFont.Weight.Bold))
                 painter.drawText(r, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter, ch)
 
@@ -251,7 +251,7 @@ class DriftCanvas(QWidget):
         # 预备拍倒计时
         if eng.playing and eng.song and pos < 0:
             beats_left = max(1, int(round(-pos / (60.0 / max(eng.song.bpm, 20.0)))))
-            painter.setPen(QColor(QSS.PRIMARY))
+            painter.setPen(QColor(QSS.NAVY))
             painter.setFont(QFont("Microsoft YaHei UI", 52, QFont.Weight.Bold))
             painter.drawText(self._fall_rect(), Qt.AlignmentFlag.AlignCenter, str(beats_left))
             painter.setFont(QFont("Microsoft YaHei UI", 11))
@@ -268,8 +268,10 @@ class DriftCanvas(QWidget):
             fm = painter.fontMetrics()
             tw = fm.horizontalAdvance(text) + 16
             rect = QRectF(self.width() - tw - 8, PROGRESS_H + 6, tw, 22)
-            painter.fillRect(rect, QColor(20, 26, 42, 200))
-            painter.setPen(QColor(QSS.TEXT))
+            painter.setPen(QPen(QColor(QSS.BORDER), 1))
+            painter.setBrush(QColor(255, 255, 255, 230))
+            painter.drawRoundedRect(rect, 4, 4)
+            painter.setPen(QColor(QSS.INK))
             painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
     # ---------------- 输入 ----------------
